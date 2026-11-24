@@ -1,95 +1,144 @@
-# Microsoft Rewards Script
+# Microsoft Rewards Autofarm & Modern Admin Dashboard
 
-[![Validate](https://github.com/TheNetsky/Microsoft-Rewards-Script/actions/workflows/validate.yml/badge.svg?branch=v5)](https://github.com/TheNetsky/Microsoft-Rewards-Script/actions/workflows/validate.yml)
-![Version](https://img.shields.io/github/package-json/v/TheNetsky/Microsoft-Rewards-Script/v5)
-![Node.js](https://img.shields.io/badge/node-%3E%3D24-green)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-[![Donate](https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/thenetsky)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D24-green.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/typescript-6.x-blue.svg)](https://www.typescriptlang.org/)
+[![Upstream](https://img.shields.io/badge/upstream-TheNetsky%2FMicrosoft--Rewards--Script-orange.svg)](https://github.com/thenetsky/microsoft-rewards-script)
 
-Microsoft Rewards automation with API and browser modes, saved sessions,
-multiple accounts, localised searches and an optional Control API.
+A modern, full-featured Microsoft Rewards automation bot and real-time Web Admin Management Dashboard.
 
-## Features
+> [!NOTE]
+> **Attribution & Credits**: This project is built and enhanced upon the open-source automation engine created by [TheNetsky/Microsoft-Rewards-Script](https://github.com/thenetsky/microsoft-rewards-script). All credit for the foundational rewards automation logic, browser reverse-engineering, and session handling goes to the original author **TheNetsky**.
 
-- Daily Set, promotions, punchcards and bonus-point claims.
-- Desktop/mobile searches, Explore on Bing, Daily Check-In and Read to Earn.
-- Optional Visual Search and background Edge browsing.
-- Streak progress, API-based streak protection and verified point reporting.
-- Scheduled runs, account selection, saved sessions and Discord/Telegram/ntfy notifications.
-- Control API with live events, persistent history, punchcard progress and activity balance observations.
+---
 
-Activities depend on the account and region. This branch contains v5; earlier
-versions remain available on [v3](https://github.com/TheNetsky/Microsoft-Rewards-Script/tree/v3)
-and [v4](https://github.com/TheNetsky/Microsoft-Rewards-Script/tree/v4).
+## ✨ Features & Enhancements
 
-## Setup
+### 🖥️ Modern Web Admin Dashboard (`npm run admin`)
+- **Lenis Smooth Scroll**: Buttery-smooth, physics-based scrolling experience throughout the dashboard.
+- **Lucian UX/UI & Pro Max Design**:
+  - Dark / Light mode with circular clip-path reveal animation.
+  - Interactive frosted glassmorphism cards, glowing stat widgets, and animated metric counters.
+  - Live status indicators and toast notification system.
+- **100% Real Live Data (No Mock/Dummy Data)**:
+  - Fetches real account metrics: available points, lifetime points, daily streak, PC & mobile search progress (`90/90`, `60/60`).
+  - Auto-retrieves redeemed vouchers (e.g., Tango Card / Jollibee / Grab vouchers) with real gift codes, pin codes, and order statuses.
+  - One-click status management (Mark as Used / Unused / Processing).
+- **Live Bot Runner & Realtime SSE Telemetry**:
+  - Start, Stop, and Restart the autofarm process with one click from the UI.
+  - Regenerate browser sessions directly from the panel.
+  - Live console streaming process logs, worker states, and step-by-step progress via Server-Sent Events (SSE).
 
-Requires Node.js 24 or newer.
+### 🤖 Core Automation Engine (v5)
+- **Comprehensive Activity Coverage**:
+  - Daily Set, more promotions, punch cards, and bonus point claims.
+  - Desktop & Mobile searches with natural human typing speed, random delays, and GhostCursor emulation.
+  - Read to Earn, Daily Check-In, Explore on Bing, and background Edge platform browsing.
+  - Streak protection verification and point reporting.
+- **Session & Multi-Account Support**:
+  - Persistent SQLite session store (`sessions/sessions.db`) preventing frequent re-logins.
+  - Unlimited account rotations with individual proxy and credential settings.
+  - Discord, Telegram, and ntfy notification integrations.
 
-```sh
+---
+
+## 🚀 Quick Start
+
+### 1. Prerequisites
+- **Node.js**: `v24.x` or higher
+- **npm**: `v10.x` or higher
+
+### 2. Installation
+
+Clone this repository and install dependencies:
+
+```bash
+git clone https://github.com/mimictevcl/microsoft-reward-autofarm.git
+cd microsoft-reward-autofarm
+
+# Install dependencies and browser binaries
 npm ci
 npm run install:browser
 npm run build
+```
+
+*On Linux, install Chromium system dependencies:*
+```bash
+npx patchright install --with-deps chromium
+```
+
+### 3. Configuration
+
+Copy the example configuration files:
+```bash
+# Windows PowerShell
+Copy-Item env.example .env
+Copy-Item config.example.json config.json
+
+# Linux / macOS
 cp env.example .env
 cp config.example.json config.json
 ```
 
-On Linux, install Chromium's system libraries with
-`npx patchright install --with-deps chromium`.
-On Windows, copy the example files with File Explorer or PowerShell's `Copy-Item`.
+Edit `.env` to configure your Microsoft accounts:
+```env
+ACCOUNT_1_EMAIL=your_email@outlook.com
+ACCOUNT_1_PASSWORD=your_password
 
-Set `ACCOUNT_1_EMAIL` and the relevant sign-in settings in `.env`, then run:
+# For passwordless accounts or multi-account setups, add:
+# ACCOUNT_2_EMAIL=another_account@outlook.com
+# ACCOUNT_2_PASSWORD=...
+```
 
-```sh
+---
+
+## 🎮 Running the Project
+
+### Option A: Modern Web Admin Dashboard (Recommended)
+Launch the web interface to view real stats, track vouchers, and run the bot with live logs:
+```bash
+npm run admin
+```
+Open **[http://127.0.0.1:3020](http://127.0.0.1:3020)** in your browser.
+
+### Option B: Direct CLI Execution
+Run the automated farm script directly in the terminal:
+```bash
 npm start
 ```
 
-Add another numbered account block for each account. Passwords are optional for
-passwordless accounts. See [env.example](env.example) for the supported fields.
-
-## Modes and settings
-
-Edit [config.json](config.example.json) before starting a run.
-
-| Setting                            | Purpose                                                        |
-| ---------------------------------- | -------------------------------------------------------------- |
-| `rewardsMode: "browser"`           | Complete web activities through rendered cards and GhostCursor |
-| `rewardsMode: "api"`               | Save the sign-in session, close its browser and use HTTP       |
-| `searchSettings.parallelSearching` | Overlap desktop and mobile work when enabled                   |
-| `workers`                          | Enable or disable individual tasks                             |
-| `taskDelay`                        | Delay between activities                                       |
-| `searchSettings.searchDelay`       | Delay between searches                                         |
-| `searchSettings.useAccountLocale`  | Select queries using the account country                       |
-| `ensureStreakProtection`           | Enable and verify protection over HTTP in both modes           |
-| `experimental`                     | Optional features; disabled by default                         |
-
-## Sessions
-
-To sign in manually on a desktop with a visible browser:
-
-```sh
-npm run manual-login -- user@example.com --platform both
-npm run open-session -- --help
+### Option C: Manual Login / Session Setup
+If an account requires 2FA or initial manual verification:
+```bash
+npm run manual-login -- your_email@outlook.com --platform both
 ```
 
-Sessions are saved under `sessionPath`. Keep `.env`, local configuration,
-session databases and diagnostics private.
+---
 
-## Docker
+## 🐳 Docker Deployment
 
-Create `.env` from `env.example`, then review the timezone and schedule in
-[compose.yaml](compose.yaml).
+You can deploy the autofarm containerized with Docker Compose:
 
-```sh
+```bash
 docker compose up -d --build
 docker compose logs -f
 ```
 
-Docker persists configuration in `./config`, sessions in `./sessions` and optional
-error captures in `./diagnostics`. It creates `config/config.json` from defaults
-when needed. `RUN_ON_START` controls the first run; `CRON_SCHEDULE` sets the initial
-schedule. Control API schedule changes persist in `config/schedule.json`.
+Persistent data will be stored in `./config` and `./sessions`.
 
-## License
+---
 
-[GPL-3.0-or-later](LICENSE).
+## 📜 Upstream & Acknowledgements
+
+This project is a fork / custom enhancement of:
+- **Upstream Repository**: [https://github.com/thenetsky/microsoft-rewards-script](https://github.com/thenetsky/microsoft-rewards-script)
+- **Original Author**: [TheNetsky](https://github.com/TheNetsky)
+- **License**: GNU General Public License v3.0 ([GPL-3.0](LICENSE))
+
+We express our gratitude to **TheNetsky** and all contributors of the original repository for creating such an extensive Microsoft Rewards automation engine.
+
+---
+
+## ⚖️ Disclaimer
+
+This project is intended for educational and personal research purposes only. Automation of Microsoft Rewards accounts may violate Microsoft's Terms of Service. Use at your own discretion and risk.
