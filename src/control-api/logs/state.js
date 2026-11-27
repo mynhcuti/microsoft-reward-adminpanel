@@ -57,6 +57,7 @@ export function ensureAccount(state, email) {
                 balance: null, // latest known available-points balance
                 gained: 0, // points earned so far this run (per this account)
                 bySource: Object.create(null), // keyed by activity source
+                searchByPlatform: { desktop: 0, mobile: 0, bonus: 0 },
                 lastUpdateTs: null
             }
         }

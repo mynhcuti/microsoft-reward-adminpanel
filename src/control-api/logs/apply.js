@@ -143,6 +143,57 @@ function applyLivePoints(state, entry) {
     return addGain(account, gained ?? 0, balance, source)
 }
 
+function applyLiveSearchProgress(state, entry) {
+    if (entry.title !== 'SEARCH-BING' && entry.title !== 'SEARCH-BONUS') return false
+    const rawMsg = entry.message ?? ''
+    const isBatch = rawMsg.startsWith('batch pointsGained=')
+    const isFinal = /^(?:Completed|Stopped) Bing searches \| pointsGained=|^Bonus farming (?:complete|stopped) /.test(
+        rawMsg
+    )
+    if (!isBatch && !isFinal) return false
+
+    const acc = ensureAccount(state, accountEmailForEntry(state, entry))
+    if (!acc) return false
+
+    const msg = rawMsg.replace(/^batch /, '')
+    const gained = numericField(msg, 'pointsGained')
+    const balance = numericField(msg, 'currentBalance')
+    if (gained == null && balance == null) return false
+
+    acc.live.searchByPlatform ??= { desktop: 0, mobile: 0, bonus: 0 }
+    const platKey =
+        entry.title === 'SEARCH-BONUS'
+            ? 'bonus'
+            : String(entry.platform || '').toUpperCase() === 'MOBILE'
+              ? 'mobile'
+              : 'desktop'
+
+    let changed = false
+    if (gained != null && gained > 0) {
+        if (isBatch) {
+            acc.live.searchByPlatform[platKey] = (acc.live.searchByPlatform[platKey] ?? 0) + gained
+            changed = true
+        } else if (gained > (acc.live.searchByPlatform[platKey] ?? 0)) {
+            acc.live.searchByPlatform[platKey] = gained
+            changed = true
+        }
+    }
+    if (balance != null && acc.live.balance !== balance) {
+        acc.live.balance = balance
+        if (acc.initialPoints != null) {
+            acc.pointsKnown = true
+            acc.live.gained = balance - acc.initialPoints
+        }
+        changed = true
+    }
+    if (changed) {
+        const at = eventTime(entry)
+        acc.live.lastUpdateTs = at
+        state.lastPointUpdateAt = at
+    }
+    return changed
+}
+
 export function applyLogToRunState(state, entry) {
     const msg = (entry.message ?? '').replace(/^batch /, '')
 
@@ -170,6 +221,7 @@ export function applyLogToRunState(state, entry) {
         if (domain) return domain
     }
     if (entry.version !== 2 && applyLivePoints(state, entry)) return 'points'
+    if (applyLiveSearchProgress(state, entry)) return 'points'
     const edgeBrowsingEvent = applyEdgeBrowsing(state, entry)
     if (edgeBrowsingEvent) return edgeBrowsingEvent
 
@@ -249,13 +301,23 @@ export function applyLogToRunState(state, entry) {
             if ((m = msg.match(RE.searchSummary))) {
                 const acc = ensureAccount(state, accountEmailForEntry(state, entry))
                 if (acc) {
+                    const mobile = m[1] === 'unknown' ? null : Number(m[1])
+                    const desktop = m[2] === 'unknown' ? null : Number(m[2])
+                    const bonus = m[3] === 'unknown' ? null : Number(m[3])
                     acc.searchSummary = {
-                        mobile: m[1] === 'unknown' ? null : Number(m[1]),
-                        desktop: m[2] === 'unknown' ? null : Number(m[2]),
-                        bonus: m[3] === 'unknown' ? null : Number(m[3]),
+                        mobile,
+                        desktop,
+                        bonus,
                         ...(m[4] !== undefined ? { apiReport: m[4] === 'unknown' ? null : Number(m[4]) } : {}),
                         total: m[5] === 'unknown' ? null : Number(m[5])
                     }
+                    acc.live.searchByPlatform ??= { desktop: 0, mobile: 0, bonus: 0 }
+                    if (desktop !== null)
+                        acc.live.searchByPlatform.desktop = Math.max(acc.live.searchByPlatform.desktop ?? 0, desktop)
+                    if (mobile !== null)
+                        acc.live.searchByPlatform.mobile = Math.max(acc.live.searchByPlatform.mobile ?? 0, mobile)
+                    if (bonus !== null)
+                        acc.live.searchByPlatform.bonus = Math.max(acc.live.searchByPlatform.bonus ?? 0, bonus)
                 }
                 return 'search-summary'
             }

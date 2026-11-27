@@ -65,6 +65,15 @@ export class RecoveryLogin {
             }
 
             if (!canPromptForInput()) {
+                if (!this.bot.config.headless) {
+                    this.bot.logger.warn(
+                        this.bot.isMobile,
+                        'LOGIN-RECOVERY',
+                        'No recovery email configured in .env; please enter the recovery email directly in the open browser window (waiting up to 180s)...'
+                    )
+                    await waitForInputResponse(page, this.textInputSelector, 180000)
+                    return
+                }
                 throw new Error('Recovery email is required because interactive stdin is unavailable')
             }
 

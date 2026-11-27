@@ -844,7 +844,10 @@ const accountFilterPicker = (() => {
     let act = -1
 
     function av(item) {
-        const ch = item.key === 'all' ? '★' : item.label.charAt(0).toUpperCase()
+        if (item.avatarUrl) {
+            return `<span class="u430-av" style="--c:${item.color}" aria-hidden="true"><img src="${esc(item.avatarUrl)}" alt="" loading="lazy" /></span>`
+        }
+        const ch = item.key === 'all' ? '★' : (item.initials || item.label.charAt(0).toUpperCase())
         return `<span class="u430-av" style="--c:${item.color}" aria-hidden="true">${esc(ch)}</span>`
     }
 
@@ -973,6 +976,8 @@ const accountFilterPicker = (() => {
                 key: a.email.toLowerCase(),
                 label: a.email,
                 sub: `${a.alias} · ${a.vouchersSummary.total} voucher`,
+                avatarUrl: a.avatarUrl || null,
+                initials: a.initials || a.email.charAt(0).toUpperCase(),
                 color: AVATAR_COLORS[idx % AVATAR_COLORS.length]
             }))
         ]
@@ -989,7 +994,10 @@ const accountFilterPicker = (() => {
 /* ── 7. Render Account Cards ── */
 function createAccountCardHtml(acc, idx) {
     const color = AVATAR_COLORS[idx % AVATAR_COLORS.length]
-    const initial = acc.email.charAt(0).toUpperCase()
+    const initial = acc.initials || acc.email.charAt(0).toUpperCase()
+    const avatarInner = acc.avatarUrl
+        ? `<img src="${esc(acc.avatarUrl)}" alt="${esc(acc.alias)}" loading="lazy" onerror="this.remove()" /><span>${esc(initial)}</span>`
+        : `<span>${esc(initial)}</span>`
     const dSess = acc.sessions.desktop
     const mSess = acc.sessions.mobile
     const pct = Math.min(100, Math.round((acc.points.balance / Math.max(1, acc.targetPoints)) * 100))
@@ -1002,7 +1010,7 @@ function createAccountCardHtml(acc, idx) {
     <article class="account-card">
       <div class="acc-top">
         <div class="acc-identity">
-          <div class="acc-avatar" style="background:${color}" aria-hidden="true">${esc(initial)}</div>
+          <div class="acc-avatar" style="background:${color}" aria-hidden="true">${avatarInner}</div>
           <div class="acc-meta">
             <div class="acc-alias-row">
               <span class="acc-alias">${esc(acc.alias)}</span>
@@ -1056,7 +1064,7 @@ function createAccountCardHtml(acc, idx) {
         <div class="goal-row">
           <div>
             <span class="goal-pts mono">${formatNumber(acc.points.balance)}</span>
-            <span class="goal-target"> / ${formatNumber(acc.targetPoints)} pts mục tiêu đổi quà</span>
+            <span class="goal-target"> / ${formatNumber(acc.targetPoints)} pts · ${esc(acc.goalTitle || 'mục tiêu đổi quà')}</span>
           </div>
           <span class="mono" style="font-size:12px;font-weight:700;color:var(--brand-primary)">${pct}%</span>
         </div>
@@ -1115,6 +1123,15 @@ function createVoucherTicketElement(voucher) {
               ? 'Đã sử dụng'
               : 'Đang chờ xử lý'
 
+    const primaryCred = Array.isArray(voucher.credentials) && voucher.credentials.length ? voucher.credentials[0] : null
+    const credLabel = primaryCred?.label || (voucher.redeemUrl ? 'URL quy đổi quà tặng' : 'Mã PIN / Voucher Code')
+    const displayCode = voucher.code || voucher.redeemUrl || '—'
+    const isUrlCode = /^https?:\/\//i.test(displayCode)
+    const redeemHref = voucher.redeemUrl || (isUrlCode ? displayCode : null)
+    const shortDisplayCode = isUrlCode
+        ? displayCode.replace(/^https?:\/\//i, '')
+        : displayCode
+
     card.innerHTML = `
       <div class="u298-head">
         <span class="u298-acc-tag mono" title="${esc(voucher.accountEmail)}">${esc(voucher.accountEmail)}</span>
@@ -1122,13 +1139,19 @@ function createVoucherTicketElement(voucher) {
       </div>
       <div class="u298-tk">
         <div class="u298-mn">
-          <small>${esc(voucher.brand)} · ${formatNumber(voucher.pointsSpent)} pts</small>
-          <b>${esc(voucher.valueLabel)}</b>
+          <div class="u298-brand-row">
+            ${voucher.imageUrl ? `<img class="u298-thumb" src="${esc(voucher.imageUrl)}" alt="${esc(voucher.brand)}" loading="lazy" onerror="this.remove()" />` : ''}
+            <div style="min-width:0">
+              <small>${esc(voucher.brand)} · ${formatNumber(voucher.pointsSpent)} pts${voucher.provider ? ` · ${esc(voucher.provider)}` : ''}</small>
+              <b>${esc(voucher.valueLabel)}</b>
+            </div>
+          </div>
           <p title="${esc(voucher.title)}">${esc(voucher.title)}</p>
           <div class="u298-cd" aria-hidden="${!isRevealed}">
-            <small>${esc(voucher.brand)} · Mã PIN / Voucher Code</small>
+            <small>${esc(voucher.brand)} · ${esc(credLabel)}</small>
             <div class="u298-cr">
-              <code>${esc(voucher.code)}</code>
+              <code title="${esc(displayCode)}">${esc(shortDisplayCode)}</code>
+              ${redeemHref ? `<a class="u298-open" href="${esc(redeemHref)}" target="_blank" rel="noopener noreferrer" ${isRevealed ? '' : 'tabindex="-1"'}>Mở quà &#8599;</a>` : ''}
               <button type="button" class="u298-cp" aria-label="Sao chép mã voucher" ${isRevealed ? '' : 'tabindex="-1"'}>
                 <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 8V2.8C2 2.4 2.4 2 2.8 2H8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                 <span>Copy</span>
@@ -1144,7 +1167,7 @@ function createVoucherTicketElement(voucher) {
         </div>
       </div>
       <div class="u298-foot">
-        <span>${esc(statusBadge)} · ${new Date(voucher.redeemedAt).toLocaleDateString('vi-VN')}</span>
+        <span title="${esc(voucher.notes || '')}">${esc(statusBadge)} · ${new Date(voucher.redeemedAt).toLocaleDateString('vi-VN')}</span>
         <div class="u298-actions">
           <button type="button" class="btn btn-sm btn-ghost" data-toggle-status="${esc(voucher.id)}">
             ${voucher.status === 'used' ? 'Đánh dấu chưa dùng' : 'Đánh dấu đã dùng'}
@@ -1159,6 +1182,7 @@ function createVoucherTicketElement(voucher) {
     const gt = card.querySelector('.u298-gt')
     const cd = card.querySelector('.u298-cd')
     const cp = card.querySelector('.u298-cp')
+    const openLink = card.querySelector('.u298-open')
     const cpLabel = cp.querySelector('span')
     const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -1167,20 +1191,21 @@ function createVoucherTicketElement(voucher) {
         card.classList.add('is-got')
         cd.setAttribute('aria-hidden', 'false')
         cp.tabIndex = 0
+        if (openLink) openLink.tabIndex = 0
         gt.tabIndex = -1
         setTimeout(() => cp.focus({ preventScroll: true }), rm ? 0 : 450)
     })
 
     cp.addEventListener('click', () => {
         if (navigator.clipboard) {
-            navigator.clipboard.writeText(voucher.code).catch(() => {
+            navigator.clipboard.writeText(displayCode).catch(() => {
                 /* ignore clipboard permission block */
             })
         }
         cpLabel.textContent = 'Đã chép'
         cp.querySelector('svg').innerHTML =
             '<path d="M2.5 6.5l2.3 2.3L9.5 3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
-        toastController.push('ok', `Đã sao chép mã ${voucher.brand}`, `${voucher.code} · ${voucher.valueLabel}`)
+        toastController.push('ok', `Đã sao chép ${credLabel}`, `${voucher.brand} · ${voucher.valueLabel}`)
     })
 
     return card
@@ -1250,7 +1275,7 @@ function renderVoucherVault() {
                   </td>
                   <td class="mono" style="font-size:12px">${esc(v.accountEmail)}</td>
                   <td>
-                    <code class="mono" style="padding:3px 7px;border-radius:6px;background:var(--bg-subtle)">${esc(v.code)}</code>
+                    <code class="mono" style="padding:3px 7px;border-radius:6px;background:var(--bg-subtle);display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle" title="${esc(v.code)}">${esc(v.code)}</code>
                   </td>
                   <td class="mono">${formatNumber(v.pointsSpent)} pts</td>
                   <td>
@@ -1260,7 +1285,8 @@ function renderVoucherVault() {
                   </td>
                   <td class="mono" style="font-size:12px">${new Date(v.redeemedAt).toLocaleDateString('vi-VN')}</td>
                   <td>
-                    <div style="display:flex;gap:6px">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                      ${v.redeemUrl ? `<a class="btn btn-sm btn-primary" href="${esc(v.redeemUrl)}" target="_blank" rel="noopener noreferrer">Mở quà &#8599;</a>` : ''}
                       <button type="button" class="btn btn-sm" data-copy-code="${esc(v.code)}" data-copy-brand="${esc(v.brand)}">Copy</button>
                       <button type="button" class="btn btn-sm btn-ghost" data-toggle-status="${esc(v.id)}">${v.status === 'used' ? 'Khôi phục' : 'Đã dùng'}</button>
                       <button type="button" class="btn btn-sm btn-danger-soft" data-delete-voucher="${esc(v.id)}">Xóa</button>
@@ -1741,6 +1767,62 @@ const runnerController = (() => {
         trackFill.style.setProperty('--u454-p', Math.max(0, Math.min(1, fillRatio)).toFixed(3))
     }
 
+    function extractAccountLivePoints(acc) {
+        if (!acc) return { desktop: 0, mobile: 0, activities: 0, app: 0, nonSearch: 0 }
+        const src = acc.live?.bySource ?? {}
+        const sbp = acc.live?.searchByPlatform ?? null
+        const summary = acc.searchSummary ?? null
+
+        let desktop = Number(sbp?.desktop ?? src.desktopSearch ?? 0)
+        let mobile = Number(sbp?.mobile ?? src.mobileSearch ?? 0)
+
+        if (summary) {
+            if (typeof summary.desktop === 'number') desktop = Math.max(desktop, summary.desktop)
+            if (typeof summary.mobile === 'number') mobile = Math.max(mobile, summary.mobile)
+        }
+
+        if (desktop === 0 && mobile === 0) {
+            const list = acc.completion?.completed ?? acc.activities ?? []
+            for (const item of list) {
+                if (item.activity === 'search' && typeof item.pointsGained === 'number' && item.pointsGained > 0) {
+                    const plat = String(item.platform || '').toLowerCase()
+                    if (plat === 'mobile') mobile += item.pointsGained
+                    else desktop += item.pointsGained
+                }
+            }
+        }
+
+        const activities =
+            Number(src['daily-set'] || src.dailySet || 0) +
+            Number(src['more-promotions'] || src.morePromotions || 0) +
+            Number(src['punchcard-child'] || src.punchcard || src.punchCards || 0) +
+            Number(src.doClaimBonusPoints || src.claimBonus || src.claimBonusPoints || 0) +
+            Number(src['url-reward'] || src.urlReward || 0) +
+            Number(src['visual-search'] || src.visualSearch || 0) +
+            Number(src['search-on-bing'] || src.searchOnBing || 0)
+
+        const app =
+            Number(src['read-to-earn'] || src.read || src.readToEarn || 0) +
+            Number(src['daily-check-in'] || src.checkIn || src.dailyCheckIn || 0) +
+            Number(src['app-reward'] || src.appReward || src.appPromotions || 0)
+
+        let nonSearch = 0
+        for (const [k, v] of Object.entries(src)) {
+            if (
+                k !== 'search' &&
+                k !== 'desktopSearch' &&
+                k !== 'mobileSearch' &&
+                k !== 'bonus-search' &&
+                k !== 'bonus'
+            ) {
+                nonSearch += Number(v || 0)
+            }
+        }
+        nonSearch = Math.max(nonSearch, activities + app)
+
+        return { desktop, mobile, activities, app, nonSearch }
+    }
+
     function derivePipelineFromStatusAndLogs(statusObj) {
         const procState = statusObj?.state ?? 'idle'
         const run = statusObj?.run
@@ -1761,29 +1843,25 @@ const runnerController = (() => {
             }
         }
 
+        const pts = extractAccountLivePoints(curAcc)
+        const deskPts = pts.desktop
+        const mobPts = pts.mobile
+        const actPts = pts.activities
+        const appPts = pts.app
+
         if (procState === 'idle' && run?.finished) {
             return {
                 fill: 1,
                 pct: 100,
                 steps: {
                     init: { state: 'done', meta: 'Hoàn tất' },
-                    activities: { state: 'done', meta: 'Hoàn tất' },
-                    app: { state: 'done', meta: 'Hoàn tất' },
-                    search: { state: 'done', meta: 'Hoàn tất' },
+                    activities: { state: 'done', meta: actPts > 0 ? `+${actPts} pts` : 'Hoàn tất' },
+                    app: { state: 'done', meta: appPts > 0 ? `+${appPts} pts` : 'Hoàn tất' },
+                    search: { state: 'done', meta: `PC +${deskPts} · Mob +${mobPts}` },
                     finish: { state: 'done', meta: `Kết thúc (${run.status || 'done'})` }
                 }
             }
         }
-
-        const bySrc = curAcc?.live?.bySource ?? {}
-        const deskPts = Number(bySrc.desktopSearch || 0)
-        const mobPts = Number(bySrc.mobileSearch || 0)
-        const actPts =
-            Number(bySrc.dailySet || 0) +
-            Number(bySrc.morePromotions || 0) +
-            Number(bySrc.punchCards || 0) +
-            Number(bySrc.claimBonusPoints || 0)
-        const appPts = Number(bySrc.readToEarn || 0) + Number(bySrc.dailyCheckIn || 0) + Number(bySrc.appPromotions || 0)
 
         const steps = {
             init: { state: 'run', meta: 'Đang mở phiên...' },
@@ -1947,12 +2025,10 @@ const runnerController = (() => {
         let totalMob = 0
         let totalAct = 0
         for (const acc of run?.accounts ?? []) {
-            const src = acc.live?.bySource ?? {}
-            totalDesk += Number(src.desktopSearch || 0)
-            totalMob += Number(src.mobileSearch || 0)
-            for (const [k, v] of Object.entries(src)) {
-                if (k !== 'desktopSearch' && k !== 'mobileSearch') totalAct += Number(v || 0)
-            }
+            const pts = extractAccountLivePoints(acc)
+            totalDesk += pts.desktop
+            totalMob += pts.mobile
+            totalAct += pts.nonSearch
         }
         document.getElementById('liveSrcDesktop').textContent = `+${formatNumber(totalDesk)} pts`
         document.getElementById('liveSrcMobile').textContent = `+${formatNumber(totalMob)} pts`

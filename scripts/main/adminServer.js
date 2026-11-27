@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import projectFiles from '../lib/projectFiles.cjs'
 import sessionDatabase from '../lib/sessionDatabase.cjs'
 import { accountIndexesFromEnv, envBool, envStrFrom, normalizeGeoLocale, normalizeLanguageCode } from '../lib/env.js'
-import { collectAllAccountsRewards, collectSingleAccountRewards } from '../lib/rewardsCollector.js'
+import { collectAllAccountsRewards, collectSingleAccountRewards, getAvatarFilePath } from '../lib/rewardsCollector.js'
 import { ProcessManager } from '../../dist/control-api/processManager.js'
 import { createEventStream } from '../../dist/control-api/eventStream.js'
 import { resolveRunCommand, resolveSessionCommand } from '../../dist/control-api/runCommand.js'
@@ -260,7 +260,9 @@ function mergeSnapshotsIntoStore(store, snapshots) {
             lifetimePointsRedeemed: snap.lifetimePointsRedeemed ?? prevSnap.lifetimePointsRedeemed ?? null,
             level: snap.level ?? prevSnap.level ?? null,
             streakDays: snap.streakDays ?? prevSnap.streakDays ?? null,
-            counters: snap.counters ?? prevSnap.counters ?? null
+            counters: snap.counters ?? prevSnap.counters ?? null,
+            goal: snap.ok ? (snap.goal ?? null) : (prevSnap.goal ?? null),
+            profile: snap.ok ? (snap.profile ?? prevSnap.profile ?? null) : (prevSnap.profile ?? null)
         }
 
         if (Array.isArray(snap.orders)) {
@@ -273,14 +275,26 @@ function mergeSnapshotsIntoStore(store, snapshots) {
                     addedOrders++
                 } else {
                     const prev = store.vouchers[existingIdx]
+                    const prevIsPlaceholder =
+                        !prev.code ||
+                        prev.code.startsWith('ORDER-') ||
+                        prev.code.startsWith('ORD-') ||
+                        prev.code === 'DA-QUY-DOI' ||
+                        (prev.referenceOrderID && prev.code === prev.referenceOrderID)
                     store.vouchers[existingIdx] = {
+                        ...prev,
                         ...order,
                         status: prev.status ?? order.status,
-                        code:
-                            prev.code && !prev.code.startsWith('ORDER-') && !prev.code.startsWith('ORD-')
-                                ? prev.code
-                                : order.code,
-                        notes: prev.notes || order.notes
+                        code: order.redeemUrl || order.credentials?.length || prevIsPlaceholder ? order.code : prev.code,
+                        redeemUrl: order.redeemUrl ?? prev.redeemUrl ?? null,
+                        pin: order.pin ?? prev.pin ?? null,
+                        credentials: order.credentials?.length ? order.credentials : (prev.credentials ?? []),
+                        imageUrl: order.imageUrl ?? prev.imageUrl ?? null,
+                        provider: order.provider ?? prev.provider ?? null,
+                        sku: order.sku ?? prev.sku ?? null,
+                        orderStatus: order.orderStatus ?? prev.orderStatus ?? null,
+                        expiresAt: order.expiresAt ?? prev.expiresAt ?? null,
+                        notes: order.notes || prev.notes
                     }
                 }
             }
@@ -363,11 +377,21 @@ function buildDashboardPayload() {
             snap?.lifetimePoints ?? latestRun?.lifetimeEarn ?? effectiveBalance + voucherPoints
         totalLifetimePoints += lifetimeEarn
 
+        const avatarFile = getAvatarFilePath(projectRoot, acc.email)
+        const hasAvatar = Boolean(avatarFile && snap?.profile?.hasAvatar !== false)
+
         return {
             ...acc,
-            alias: note.alias || `Account #${acc.index}`,
+            alias: note.alias || snap?.profile?.displayName || `Account #${acc.index}`,
+            displayName: snap?.profile?.displayName ?? null,
+            initials: snap?.profile?.initials || acc.email.slice(0, 2).toUpperCase(),
+            avatarUrl: hasAvatar
+                ? `/api/accounts/${encodeURIComponent(acc.email)}/avatar?v=${snap?.profile?.avatarUpdatedAt || 1}`
+                : null,
             notes: note.notes || '',
             targetPoints: Number(note.targetPoints) > 0 ? Number(note.targetPoints) : (snap?.goal?.points ?? 5260),
+            goalTitle: snap?.goal?.title ?? null,
+            goalSku: snap?.goal?.sku ?? null,
             resolvedRegion:
                 snap?.country ?? regionInfo?.region ?? (acc.geoLocale !== 'auto' ? acc.geoLocale : null),
             regionUpdatedAt: snap?.syncedAt ?? regionInfo?.updatedAt ?? null,
@@ -679,6 +703,25 @@ async function handleApi(req, res, url, pathname) {
             saveStore(store)
             return sendJson(res, 200, { ok: true, voucher: updated, dashboard: buildDashboardPayload() })
         }
+    }
+
+    const avatarMatch = /^\/api\/accounts\/([^/]+)\/avatar$/.exec(pathname)
+    if (avatarMatch && method === 'GET') {
+        const email = decodeURIComponent(avatarMatch[1])
+        const avatarFile = getAvatarFilePath(projectRoot, email)
+        if (!avatarFile || !fs.existsSync(avatarFile)) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' })
+            res.end('Avatar not found')
+            return
+        }
+        const ext = path.extname(avatarFile).toLowerCase()
+        const contentType = MIME_TYPES[ext] ?? 'image/jpeg'
+        res.writeHead(200, {
+            'Content-Type': contentType,
+            'Cache-Control': 'public, max-age=3600'
+        })
+        res.end(fs.readFileSync(avatarFile))
+        return
     }
 
     const accountMatch = /^\/api\/accounts\/([^/]+)$/.exec(pathname)

@@ -1,4 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { Impit } from 'impit'
 import sessionDatabase from './sessionDatabase.cjs'
 
@@ -6,7 +8,12 @@ const { getSessionDbPath, openSessionDb, closeSessionDb } = sessionDatabase
 
 const FLYOUT_USERINFO_URL = 'https://www.bing.com/rewards/panelflyout/getuserinfo?channel=BingFlyout&partnerId=BingRewards'
 const REWARDS_USERINFO_URL = 'https://rewards.bing.com/api/getuserinfo?type=1'
+const REWARDS_HOME_URL = 'https://rewards.bing.com/'
 const REWARDS_EARN_URL = 'https://rewards.bing.com/earn'
+const REWARDS_ORDERHISTORY_URL = 'https://rewards.bing.com/redeem/orderhistory'
+const DEFAULT_GET_CODE_ACTION_ID = '404e3f01536859fdf0e0617eff3992314374483fa2'
+
+let cachedGetCodeActionId = null
 
 const MAX_HOPS = 10
 const NAVIGATION_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
@@ -498,6 +505,181 @@ function normalizeRawOrder(rawOrder, email) {
     }
 }
 
+export function getAvatarFilePath(projectRoot, email) {
+    const hash = createHash('sha1').update(String(email || '').trim().toLowerCase()).digest('hex').slice(0, 16)
+    const dir = path.join(projectRoot, 'config', 'avatars')
+    for (const ext of ['.jpg', '.png', '.webp']) {
+        const candidate = path.join(dir, `${hash}${ext}`)
+        if (fs.existsSync(candidate)) return candidate
+    }
+    return null
+}
+
+function buildInitials(displayName, email) {
+    const clean = String(displayName || '').trim()
+    if (clean) {
+        const words = clean.split(/\s+/).filter(Boolean)
+        if (words.length >= 2) {
+            return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase()
+        }
+        return clean.slice(0, 2).toUpperCase()
+    }
+    return String(email || 'U').trim().slice(0, 2).toUpperCase()
+}
+
+function extractProfileFromHomeHtml(html, cookies) {
+    let displayName = null
+    let profilePictureUrl = null
+
+    if (typeof html === 'string' && html.length) {
+        const unescaped = html.replace(/\\"/g, '"').replace(/\\u0026/g, '&')
+        const match = unescaped.match(/"name":"([^"]{1,120})","profilePictureUrl":"(https:\/\/[^"]+)"/)
+        if (match) {
+            displayName = match[1].trim()
+            profilePictureUrl = match[2].trim()
+        }
+    }
+
+    if (!profilePictureUrl && Array.isArray(cookies)) {
+        const cidCookie = cookies.find(c => String(c.name || '').toUpperCase() === 'MSPCID' && c.value)
+        if (cidCookie) {
+            const cid = String(cidCookie.value).trim().replace(/^0x/i, '').padStart(32, '0')
+            profilePictureUrl = `https://storage.live.com/users/0x${cid}/myprofile/expressionprofile/profilephoto:Win8Static,UserTileMedium,UserTileStatic/MeControlXXLUserTile?ck=1&ex=24`
+        }
+    }
+
+    return { displayName, profilePictureUrl }
+}
+
+async function fetchAndCacheAvatar(impit, jar, baseHeaders, projectRoot, email, profilePictureUrl) {
+    if (!profilePictureUrl) return { hasAvatar: false, avatarUpdatedAt: null }
+    try {
+        const matchingCookies = filterCookiesForUrl(jar.cookies, profilePictureUrl)
+        const res = await impit.fetch(profilePictureUrl, {
+            method: 'GET',
+            headers: {
+                ...baseHeaders,
+                Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*',
+                ...(matchingCookies.length ? { Cookie: buildCookieHeader(matchingCookies) } : {})
+            },
+            timeout: 12000
+        })
+        const contentType = String(res.headers.get('content-type') || '').toLowerCase()
+        if (res.status < 200 || res.status >= 300 || !contentType.startsWith('image/')) {
+            return { hasAvatar: false, avatarUpdatedAt: null }
+        }
+        const buf = Buffer.from(await res.arrayBuffer())
+        // Ignore tiny 1x1 fallback gifs
+        if (buf.length < 300) {
+            return { hasAvatar: false, avatarUpdatedAt: null }
+        }
+        const ext = contentType.includes('png') ? '.png' : contentType.includes('webp') ? '.webp' : '.jpg'
+        const hash = createHash('sha1').update(String(email || '').trim().toLowerCase()).digest('hex').slice(0, 16)
+        const dir = path.join(projectRoot, 'config', 'avatars')
+        fs.mkdirSync(dir, { recursive: true })
+        for (const oldExt of ['.jpg', '.png', '.webp']) {
+            const oldPath = path.join(dir, `${hash}${oldExt}`)
+            if (oldExt !== ext && fs.existsSync(oldPath)) {
+                fs.unlinkSync(oldPath)
+            }
+        }
+        fs.writeFileSync(path.join(dir, `${hash}${ext}`), buf)
+        return { hasAvatar: true, avatarUpdatedAt: Date.now() }
+    } catch {
+        return { hasAvatar: false, avatarUpdatedAt: null }
+    }
+}
+
+function parseOrderHistoryHtml(html) {
+    if (typeof html !== 'string' || !html.length) return []
+    const unescaped = html.replace(/\\"/g, '"').replace(/\\u0026/g, '&')
+    const items = []
+    const seen = new Set()
+    const regex = /"item":(\{"imageUrl":"[^"]*","title":"[^"]*","price":\d+,"date":"[^"]*","orderId":"[^"]*","status":"[^"]*"[^}]*\})/g
+    let m
+    while ((m = regex.exec(unescaped)) !== null) {
+        try {
+            const parsed = JSON.parse(m[1])
+            if (parsed?.orderId && !seen.has(parsed.orderId)) {
+                seen.add(parsed.orderId)
+                items.push(parsed)
+            }
+        } catch {
+            /* skip malformed item */
+        }
+    }
+    return items
+}
+
+async function resolveGetCodeActionId(impit, baseHeaders, orderHistoryHtml) {
+    if (cachedGetCodeActionId) return cachedGetCodeActionId
+    if (typeof orderHistoryHtml === 'string') {
+        const chunkUrls = [...orderHistoryHtml.matchAll(/src="(\/_next\/static\/chunks\/[^"]+\.js[^"]*)"/g)].map(
+            m => `https://rewards.bing.com${m[1]}`
+        )
+        for (const url of chunkUrls) {
+            try {
+                const res = await impit.fetch(url, { headers: baseHeaders, timeout: 10000 })
+                if (res.status !== 200) continue
+                const js = await res.text()
+                const actionMatch = js.match(/createServerReference\)\("([0-9a-f]{32,64})"[^)]*"getCode"\)/)
+                if (actionMatch?.[1]) {
+                    cachedGetCodeActionId = actionMatch[1]
+                    return cachedGetCodeActionId
+                }
+            } catch {
+                /* ignore chunk fetch errors */
+            }
+        }
+    }
+    return DEFAULT_GET_CODE_ACTION_ID
+}
+
+async function fetchOrderCredentials(impit, jar, baseHeaders, actionId, orderId) {
+    if (!orderId || !actionId) return null
+    try {
+        const matchingCookies = filterCookiesForUrl(jar.cookies, REWARDS_ORDERHISTORY_URL)
+        const res = await impit.fetch(REWARDS_ORDERHISTORY_URL, {
+            method: 'POST',
+            headers: {
+                ...baseHeaders,
+                Accept: 'text/x-component',
+                'Content-Type': 'text/plain;charset=UTF-8',
+                'Next-Action': actionId,
+                Origin: 'https://rewards.bing.com',
+                Referer: REWARDS_ORDERHISTORY_URL,
+                ...(matchingCookies.length ? { Cookie: buildCookieHeader(matchingCookies) } : {})
+            },
+            body: JSON.stringify([orderId]),
+            timeout: 15000
+        })
+        if (res.status < 200 || res.status >= 300) return null
+        const text = await res.text()
+        const lines = text.split(/\r?\n/)
+        for (const line of lines) {
+            const idx = line.indexOf(':')
+            if (idx <= 0) continue
+            const payload = line.slice(idx + 1).trim()
+            if (!payload.startsWith('[')) continue
+            try {
+                const parsed = JSON.parse(payload)
+                if (Array.isArray(parsed) && parsed.length && parsed[0]?.value) {
+                    return parsed.map(item => ({
+                        label: String(item.label ?? 'Thông tin voucher').trim(),
+                        value: String(item.value ?? '').trim(),
+                        type: String(item.type ?? 'text').trim().toLowerCase()
+                    }))
+                }
+            } catch {
+                /* continue */
+            }
+        }
+    } catch {
+        /* ignore */
+    }
+    return null
+}
+
 function parseEarnFlightHtml(html) {
     if (typeof html !== 'string' || !html.length) return null
     const unescaped = html.replace(/\\"/g, '"')
@@ -618,6 +800,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
         streakProtection: null,
         counters: null,
         goal: null,
+        profile: null,
         catalogItemCount: 0,
         warnings: [],
         orders: [],
@@ -661,21 +844,56 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
                 snapshot.counters = parseCounters(userStatus.counters)
                 snapshot.catalogItemCount = Array.isArray(userInfo.catalogItems) ? userInfo.catalogItems.length : 0
 
-                const rawGoal = flyout.userGoal ?? userInfo.catalogGoal
-                const goalPrice = toSafeInt(rawGoal?.price ?? rawGoal?.points)
-                if (
-                    rawGoal &&
-                    typeof rawGoal === 'object' &&
-                    goalPrice &&
-                    goalPrice > 0 &&
-                    rawGoal.isHidden !== true &&
-                    String(rawGoal.attributes?.user_defined_goal).toLowerCase() !== 'false'
-                ) {
-                    snapshot.goal = {
-                        title: String(
-                            rawGoal.attributes?.title ?? rawGoal.title ?? rawGoal.name ?? 'Mục tiêu đổi quà'
-                        ),
-                        points: goalPrice
+                // Parse user-selected Rewards goal from profile.attributes.goal (e.g. {"sku":"000499012012"})
+                let profileGoalSku = null
+                const rawProfileGoal = userInfo.profile?.attributes?.goal
+                if (typeof rawProfileGoal === 'string' && rawProfileGoal.trim()) {
+                    try {
+                        const parsedGoal = JSON.parse(rawProfileGoal)
+                        if (typeof parsedGoal?.sku === 'string' && parsedGoal.sku.trim()) {
+                            profileGoalSku = parsedGoal.sku.trim()
+                        }
+                    } catch {
+                        /* ignore malformed goal JSON */
+                    }
+                } else if (rawProfileGoal && typeof rawProfileGoal === 'object' && rawProfileGoal.sku) {
+                    profileGoalSku = String(rawProfileGoal.sku).trim()
+                }
+
+                if (profileGoalSku && Array.isArray(userInfo.catalogItems)) {
+                    const matched = userInfo.catalogItems.find(
+                        item => String(item?.name ?? '').trim() === profileGoalSku
+                    )
+                    const matchedPrice = toSafeInt(matched?.price ?? matched?.points)
+                    if (matched && matchedPrice && matchedPrice > 0) {
+                        snapshot.goal = {
+                            sku: profileGoalSku,
+                            title: String(
+                                matched.attributes?.title ?? matched.title ?? matched.name ?? 'Mục tiêu đổi quà'
+                            ).trim(),
+                            points: matchedPrice
+                        }
+                    }
+                }
+
+                if (!snapshot.goal) {
+                    const rawGoal = flyout.userGoal ?? userInfo.catalogGoal
+                    const goalPrice = toSafeInt(rawGoal?.price ?? rawGoal?.points)
+                    if (
+                        rawGoal &&
+                        typeof rawGoal === 'object' &&
+                        goalPrice &&
+                        goalPrice > 0 &&
+                        rawGoal.isHidden !== true &&
+                        String(rawGoal.attributes?.user_defined_goal).toLowerCase() !== 'false'
+                    ) {
+                        snapshot.goal = {
+                            sku: rawGoal.name ? String(rawGoal.name) : null,
+                            title: String(
+                                rawGoal.attributes?.title ?? rawGoal.title ?? rawGoal.name ?? 'Mục tiêu đổi quà'
+                            ).trim(),
+                            points: goalPrice
+                        }
                     }
                 }
 
@@ -765,6 +983,121 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
             }
         } catch {
             /* ignore */
+        }
+    }
+
+    // 4. Rewards Home Profile (Display Name + Real Microsoft Account Avatar)
+    try {
+        const homeRes = await sessionRequest(impit, jar, REWARDS_HOME_URL, baseHeaders, false)
+        const homeHtml = homeRes.status >= 200 && homeRes.status < 300 ? homeRes.text : ''
+        const { displayName, profilePictureUrl } = extractProfileFromHomeHtml(homeHtml, jar.cookies)
+        const avatarRes = await fetchAndCacheAvatar(impit, jar, baseHeaders, projectRoot, email, profilePictureUrl)
+        snapshot.profile = {
+            displayName: displayName || null,
+            initials: buildInitials(displayName, email),
+            hasAvatar: avatarRes.hasAvatar,
+            avatarUpdatedAt: avatarRes.avatarUpdatedAt
+        }
+    } catch {
+        const existingAvatar = getAvatarFilePath(projectRoot, email)
+        snapshot.profile = {
+            displayName: null,
+            initials: buildInitials(null, email),
+            hasAvatar: Boolean(existingAvatar),
+            avatarUpdatedAt: existingAvatar ? Date.now() : null
+        }
+    }
+
+    // 5. Rewards Order History & Exact Voucher Credentials (getCode Server Action)
+    if (snapshot.ok && (discoveredOrders.size > 0 || (snapshot.lifetimePointsRedeemed ?? 0) > 0)) {
+        try {
+            const ohRes = await sessionRequest(impit, jar, REWARDS_ORDERHISTORY_URL, baseHeaders, false)
+            if (ohRes.status >= 200 && ohRes.status < 300 && typeof ohRes.text === 'string') {
+                const historyItems = parseOrderHistoryHtml(ohRes.text)
+                const actionId = historyItems.some(i => i.hasRedeemInstructions)
+                    ? await resolveGetCodeActionId(impit, baseHeaders, ohRes.text)
+                    : null
+
+                for (const item of historyItems) {
+                    const rawStatus = String(item.status || '').toLowerCase()
+                    if (rawStatus.includes('decline') || rawStatus.includes('cancel') || rawStatus.includes('reject')) {
+                        discoveredOrders.delete(item.orderId)
+                        continue
+                    }
+
+                    const existing = discoveredOrders.get(item.orderId)
+                    const price = toSafeInt(item.price) ?? existing?.pointsSpent ?? 0
+                    const title = String(item.title || existing?.title || 'Microsoft Rewards Gift').trim()
+                    const { brand, colorTheme } = inferBrandAndTheme(title)
+                    const amountVnd = existing?.amountVnd || inferAmountVnd(title, price, null)
+                    const valueLabel = existing?.valueLabel || inferValueLabel(title, amountVnd, price)
+                    const parsedTime = item.date ? Date.parse(item.date) : NaN
+                    const redeemedAt = Number.isFinite(parsedTime)
+                        ? new Date(parsedTime).toISOString()
+                        : (existing?.redeemedAt ?? new Date().toISOString())
+
+                    let credentials = existing?.credentials ?? []
+                    if (item.hasRedeemInstructions && actionId) {
+                        const fetchedCreds = await fetchOrderCredentials(impit, jar, baseHeaders, actionId, item.orderId)
+                        if (fetchedCreds?.length) {
+                            credentials = fetchedCreds
+                        }
+                    }
+
+                    const urlCred = credentials.find(c => c.type === 'url' || /^https?:\/\//i.test(c.value))
+                    const codeCred = credentials.find(
+                        c => c.type === 'code' || c.type === 'pin' || (!/^https?:\/\//i.test(c.value) && c.type !== 'date')
+                    )
+                    const pinCred = credentials.find(c => c.type === 'pin' || /pin/i.test(c.label))
+                    const dateCred = credentials.find(c => c.type === 'date' || /expir|hết hạn/i.test(c.label))
+
+                    let expiresAt = existing?.expiresAt ?? null
+                    if (dateCred?.value) {
+                        const expTs = Date.parse(dateCred.value)
+                        if (Number.isFinite(expTs)) expiresAt = new Date(expTs).toISOString()
+                    }
+
+                    const bestCode =
+                        codeCred?.value ||
+                        urlCred?.value ||
+                        existing?.code ||
+                        `ORD-${String(item.orderId).slice(0, 8).toUpperCase()}`
+
+                    const status =
+                        rawStatus.includes('progress') || rawStatus.includes('pending')
+                            ? 'pending'
+                            : (existing?.status ?? 'available')
+
+                    const mergedOrder = {
+                        ...(existing ?? {}),
+                        id: `order-${item.orderId}`,
+                        orderId: item.orderId,
+                        accountEmail: email,
+                        brand,
+                        title,
+                        valueLabel,
+                        amountVnd,
+                        pointsSpent: price,
+                        code: bestCode,
+                        redeemUrl: urlCred?.value ?? null,
+                        pin: pinCred?.value ?? null,
+                        credentials,
+                        imageUrl: item.imageUrl || null,
+                        provider: item.provider || null,
+                        sku: item.sku || null,
+                        orderStatus: item.status || 'Shipped',
+                        status,
+                        redeemedAt,
+                        expiresAt,
+                        notes: existing?.notes || `Đơn hàng #${item.orderId} · ${item.provider || 'Microsoft Rewards'}`,
+                        colorTheme,
+                        syncedFromMicrosoft: true
+                    }
+                    discoveredOrders.set(item.orderId, mergedOrder)
+                }
+            }
+        } catch {
+            /* ignore orderhistory errors */
         }
     }
 

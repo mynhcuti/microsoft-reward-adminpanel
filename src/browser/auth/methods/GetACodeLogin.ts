@@ -75,11 +75,91 @@ export class CodeLogin {
         }
     }
 
+    private async waitForVisibleBrowserCompletion(page: Page): Promise<void> {
+        const waitMinutes = 3
+        const maxWaitMs = waitMinutes * 60 * 1000
+        const deadline = Date.now() + maxWaitMs
+
+        await page
+            .locator(`:is(${this.emailInputSelector}, ${this.codeInputSelector}):visible`)
+            .first()
+            .waitFor({ state: 'visible', timeout: browserTimeout(this.bot) })
+            .catch(() => undefined)
+
+        const subtitle = await getSubtitleMessage(page)
+        if (subtitle) {
+            this.bot.logger.info(this.bot.isMobile, 'LOGIN-CODE', `Page message: "${subtitle}"`)
+        }
+
+        this.bot.logger.warn(
+            this.bot.isMobile,
+            'LOGIN-CODE',
+            `Action required: Please enter the verification email / 6-digit OTP code directly in the open browser window (waiting up to ${waitMinutes} minutes)...`
+        )
+
+        let sawCodeInput = false
+        let clearTicks = 0
+
+        while (Date.now() < deadline) {
+            this.bot.signal.throwIfAborted()
+            if (page.isClosed()) {
+                throw new Error('Browser page was closed before email-code verification completed')
+            }
+
+            const status = await page
+                .evaluate(
+                    ({ emailSel, codeSel }) => {
+                        const isVisible = (el: Element | null) => {
+                            if (!el) return false
+                            const style = getComputedStyle(el)
+                            return (
+                                style.visibility !== 'hidden' &&
+                                style.display !== 'none' &&
+                                el.getClientRects().length > 0
+                            )
+                        }
+                        const emailVisible = [...document.querySelectorAll(emailSel)].some(isVisible)
+                        const codeVisible = [...document.querySelectorAll(codeSel)].some(isVisible)
+                        return { emailVisible, codeVisible }
+                    },
+                    { emailSel: this.emailInputSelector, codeSel: this.codeInputSelector }
+                )
+                .catch(() => ({ emailVisible: true, codeVisible: true }))
+
+            if (status.codeVisible) {
+                sawCodeInput = true
+                clearTicks = 0
+            } else if (status.emailVisible) {
+                clearTicks = 0
+            } else {
+                clearTicks++
+                // If email input disappeared and hasn't transitioned to code input yet, give it a few ticks
+                const requiredTicks = sawCodeInput ? 3 : 8
+                if (clearTicks >= requiredTicks) {
+                    this.bot.logger.info(
+                        this.bot.isMobile,
+                        'LOGIN-CODE',
+                        'Email-code verification completed in browser window; continuing login flow'
+                    )
+                    return
+                }
+            }
+
+            await this.bot.utils.wait(500)
+        }
+
+        throw new Error('Timed out waiting for manual email-code verification in browser window')
+    }
+
     async handle(page: Page): Promise<void> {
         try {
             this.bot.logger.debug(this.bot.isMobile, 'LOGIN-CODE', 'Code login authentication requested')
 
             if (!canPromptForInput()) {
+                if (!this.bot.config.headless) {
+                    await this.waitForVisibleBrowserCompletion(page)
+                    return
+                }
                 throw new Error('Email-code authentication requires interactive stdin; unavailable in background mode')
             }
 

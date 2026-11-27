@@ -38,8 +38,13 @@ export class Login {
     private readonly capturedUnknownUrls = new Set<string>()
     private signInMethodsLogged = false
     private passwordlessMethodSelected = false
+    private otpAlternativeAttempted = false
 
     private readonly selectors = LOGIN_SELECTORS
+
+    private canCompleteInteractiveChallenge(): boolean {
+        return canPromptForInput() || !this.bot.config.headless
+    }
 
     constructor(private bot: BotContext) {
         this.emailLogin = new EmailLogin(this.bot)
@@ -56,6 +61,7 @@ export class Login {
             this.capturedUnknownUrls.clear()
             this.signInMethodsLogged = false
             this.passwordlessMethodSelected = false
+            this.otpAlternativeAttempted = false
             this.bot.logger.info(this.bot.isMobile, 'LOGIN', 'Starting login process')
 
             await page
@@ -241,10 +247,17 @@ export class Login {
 
     private classifySignInMethod(option: SignInMethodOption): SignInMethodType {
         const signature = option.signature
+        const label = option.label.toLowerCase()
 
-        // Sign in another way - classify method tiles from structural signatures, not translated labels
+        // Sign in another way - classify method tiles from structural signatures and fallback labels
         if (signature.includes('m5.25 4h13.5a3.25') || signature.includes('picker_verify_email')) return 'EMAIL'
-        if (signature.includes('m11.78 10.22a.75')) return 'PASSWORD'
+        if (
+            signature.includes('m11.78 10.22a.75') ||
+            signature.includes('picker_password') ||
+            (/\b(password|mật khẩu|kennwort|mot de passe|contraseña)\b/i.test(label) && !/forgot|quên/i.test(label))
+        ) {
+            return 'PASSWORD'
+        }
         // Known passkey/security-key SVG signature keeps it out of the Authenticator fallback
         if (/picker_fido|passkey|fido|m18 16\.66a3\.51/.test(signature)) return 'PASSKEY'
         if (/phone[\s_-]*app[\s_-]*otp|\btotp\b/.test(signature)) return 'TOTP'
@@ -256,6 +269,7 @@ export class Login {
         ) {
             return 'AUTHENTICATOR'
         }
+        if (/\b(email|e-mail|send a code|gửi mã)\b/i.test(label)) return 'EMAIL'
 
         return 'UNKNOWN'
     }
@@ -280,7 +294,7 @@ export class Login {
         if (options.length === 0) return
 
         const labels = options.map(option => this.sanitizeSignInLabel(option.label))
-        this.bot.logger.debug(this.bot.isMobile, 'LOGIN', `Available sign-in methods: ${labels.join(' | ')}`)
+        this.bot.logger.info(this.bot.isMobile, 'LOGIN', `Available sign-in methods: ${labels.join(' | ')}`)
     }
 
     private async waitForIdle(page: Page, note: string, timeout = 5000): Promise<void> {
@@ -460,11 +474,11 @@ export class Login {
 
                 const emailIconOldFound = await this.checkSelector(page, this.selectors.emailIconOld)
                 if (emailOption || emailIconOldFound) {
-                    if (!canPromptForInput()) {
+                    if (!this.canCompleteInteractiveChallenge()) {
                         this.bot.logger.error(
                             this.bot.isMobile,
                             'LOGIN',
-                            'No supported non-interactive sign-in method is available; email-code fallback requires interactive stdin'
+                            'No supported non-interactive sign-in method is available; email-code fallback requires interactive stdin or visible browser (headless=false)'
                         )
                         return false
                     }
@@ -511,11 +525,11 @@ export class Login {
             // Verify your email - identical footer actions are validated by their resulting state, not position
             case 'EMAIL_VERIFICATION_INPUT': {
                 if (!account.password) {
-                    if (!canPromptForInput()) {
+                    if (!this.canCompleteInteractiveChallenge()) {
                         this.bot.logger.error(
                             this.bot.isMobile,
                             'LOGIN',
-                            'Email verification requires a configured password or interactive stdin'
+                            'Email verification requires a configured password, interactive stdin, or visible browser (headless=false)'
                         )
                         return false
                     }
@@ -585,7 +599,7 @@ export class Login {
                     if (!returned) break
                 }
 
-                if (canPromptForInput()) {
+                if (this.canCompleteInteractiveChallenge()) {
                     this.bot.logger.info(this.bot.isMobile, 'LOGIN', 'Falling back to interactive email verification')
                     await this.codeLogin.handle(page)
                     return true
@@ -679,7 +693,8 @@ export class Login {
                     'OTP code entry page detected; trying an available alternative sign-in method'
                 )
 
-                if (await this.checkSelector(page, this.selectors.footerAction)) {
+                if (!this.otpAlternativeAttempted && (await this.checkSelector(page, this.selectors.footerAction))) {
+                    this.otpAlternativeAttempted = true
                     const clicked = await this.bot.browser.utils.click(page, this.selectors.footerAction)
                     if (clicked) {
                         await this.waitForIdle(page, 'after OTP alternative sign-in action')
@@ -712,9 +727,19 @@ export class Login {
                         this.bot.logger.debug(
                             this.bot.isMobile,
                             'LOGIN',
-                            'OTP footer action did not leave the code-entry page; falling back to Back'
+                            'OTP footer action did not leave the code-entry page; falling back to manual/code entry'
                         )
                     }
+                }
+
+                if (this.canCompleteInteractiveChallenge()) {
+                    this.bot.logger.info(
+                        this.bot.isMobile,
+                        'LOGIN',
+                        'Handling OTP code entry (interactive terminal or visible browser window)'
+                    )
+                    await this.codeLogin.handle(page)
+                    return true
                 }
 
                 this.passwordlessMethodSelected = false

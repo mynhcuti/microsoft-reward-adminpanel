@@ -293,6 +293,19 @@ export function applyDomainEvent(state, entry, account) {
                 taskKey,
                 points: Math.max(previous, data.pointsGained)
             }
+            if (data.activity === 'search' || data.activity === 'bonus-search') {
+                account.live.searchByPlatform ??= { desktop: 0, mobile: 0, bonus: 0 }
+                const platKey =
+                    data.activity === 'bonus-search'
+                        ? 'bonus'
+                        : String(entry.platform || '').toUpperCase() === 'MOBILE'
+                          ? 'mobile'
+                          : 'desktop'
+                account.live.searchByPlatform[platKey] = Math.max(
+                    account.live.searchByPlatform[platKey] ?? 0,
+                    data.pointsGained
+                )
+            }
         }
         account.live.bySource = Object.create(null)
         for (const { activity, points } of Object.values(account.attribution))
