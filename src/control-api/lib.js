@@ -31,6 +31,7 @@ export function redactSecrets(config) {
         if (wh.discord?.url) wh.discord.url = mask
         if (wh.ntfy?.url) wh.ntfy.url = mask
         if (wh.ntfy?.token) wh.ntfy.token = mask
+        if (wh.ntfy?.topic) wh.ntfy.topic = mask
         if (wh.telegram?.botToken) wh.telegram.botToken = mask
         if (wh.telegram?.chatId) wh.telegram.chatId = mask
     }

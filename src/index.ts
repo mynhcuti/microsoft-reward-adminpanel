@@ -1,3 +1,6 @@
+import { acquireRun } from '../scripts/lib/exclusive.cjs'
+import { getProjectRoot } from '../scripts/lib/projectFiles.cjs'
+import { randomUUID } from 'node:crypto'
 import cluster from 'node:cluster'
 import { createBot } from './core/createBot'
 import { loadConfig } from './config/Load'
@@ -7,6 +10,11 @@ import { logSystemMessage } from './logging/LogEvent'
 
 async function main(): Promise<void> {
     checkNodeVersion()
+    const managed = process.connected && process.env.REWARDS_CONTROL_EVENTS === '1' && process.env.REWARDS_RUN_ID
+    if (cluster.isPrimary && !managed) {
+        const release = acquireRun(getProjectRoot(__dirname), randomUUID())
+        process.once('exit', release)
+    }
     const bot = createBot(loadConfig())
     installProcessLifecycle(bot.context)
     try {

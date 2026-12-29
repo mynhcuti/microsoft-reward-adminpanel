@@ -6,7 +6,8 @@ import sessionDatabase from './sessionDatabase.cjs'
 
 const { getSessionDbPath, openSessionDb, closeSessionDb } = sessionDatabase
 
-const FLYOUT_USERINFO_URL = 'https://www.bing.com/rewards/panelflyout/getuserinfo?channel=BingFlyout&partnerId=BingRewards'
+const FLYOUT_USERINFO_URL =
+    'https://www.bing.com/rewards/panelflyout/getuserinfo?channel=BingFlyout&partnerId=BingRewards'
 const REWARDS_USERINFO_URL = 'https://rewards.bing.com/api/getuserinfo?type=1'
 const REWARDS_HOME_URL = 'https://rewards.bing.com/'
 const REWARDS_EARN_URL = 'https://rewards.bing.com/earn'
@@ -240,9 +241,7 @@ async function sessionRequest(impit, jar, targetUrl, baseHeaders, acceptJson = t
         })
 
         const setCookie =
-            typeof res.headers.getSetCookie === 'function'
-                ? res.headers.getSetCookie()
-                : res.headers.get('set-cookie')
+            typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : res.headers.get('set-cookie')
         if (setCookie) {
             const merged = mergeSetCookies(jar.cookies, url, setCookie)
             if (merged.changed) {
@@ -291,6 +290,8 @@ async function sessionRequest(impit, jar, targetUrl, baseHeaders, acceptJson = t
             json = null
         }
 
+        if (res.status === 401 || ['login.live.com', 'login.microsoftonline.com'].includes(new URL(url).hostname))
+            jar.sessionIssue = true
         return {
             status: res.status,
             url,
@@ -506,7 +507,14 @@ function normalizeRawOrder(rawOrder, email) {
 }
 
 export function getAvatarFilePath(projectRoot, email) {
-    const hash = createHash('sha1').update(String(email || '').trim().toLowerCase()).digest('hex').slice(0, 16)
+    const hash = createHash('sha1')
+        .update(
+            String(email || '')
+                .trim()
+                .toLowerCase()
+        )
+        .digest('hex')
+        .slice(0, 16)
     const dir = path.join(projectRoot, 'config', 'avatars')
     for (const ext of ['.jpg', '.png', '.webp']) {
         const candidate = path.join(dir, `${hash}${ext}`)
@@ -524,7 +532,10 @@ function buildInitials(displayName, email) {
         }
         return clean.slice(0, 2).toUpperCase()
     }
-    return String(email || 'U').trim().slice(0, 2).toUpperCase()
+    return String(email || 'U')
+        .trim()
+        .slice(0, 2)
+        .toUpperCase()
 }
 
 function extractProfileFromHomeHtml(html, cookies) {
@@ -574,7 +585,14 @@ async function fetchAndCacheAvatar(impit, jar, baseHeaders, projectRoot, email, 
             return { hasAvatar: false, avatarUpdatedAt: null }
         }
         const ext = contentType.includes('png') ? '.png' : contentType.includes('webp') ? '.webp' : '.jpg'
-        const hash = createHash('sha1').update(String(email || '').trim().toLowerCase()).digest('hex').slice(0, 16)
+        const hash = createHash('sha1')
+            .update(
+                String(email || '')
+                    .trim()
+                    .toLowerCase()
+            )
+            .digest('hex')
+            .slice(0, 16)
         const dir = path.join(projectRoot, 'config', 'avatars')
         fs.mkdirSync(dir, { recursive: true })
         for (const oldExt of ['.jpg', '.png', '.webp']) {
@@ -595,7 +613,8 @@ function parseOrderHistoryHtml(html) {
     const unescaped = html.replace(/\\"/g, '"').replace(/\\u0026/g, '&')
     const items = []
     const seen = new Set()
-    const regex = /"item":(\{"imageUrl":"[^"]*","title":"[^"]*","price":\d+,"date":"[^"]*","orderId":"[^"]*","status":"[^"]*"[^}]*\})/g
+    const regex =
+        /"item":(\{"imageUrl":"[^"]*","title":"[^"]*","price":\d+,"date":"[^"]*","orderId":"[^"]*","status":"[^"]*"[^}]*\})/g
     let m
     while ((m = regex.exec(unescaped)) !== null) {
         try {
@@ -667,7 +686,9 @@ async function fetchOrderCredentials(impit, jar, baseHeaders, actionId, orderId)
                     return parsed.map(item => ({
                         label: String(item.label ?? 'Thông tin voucher').trim(),
                         value: String(item.value ?? '').trim(),
-                        type: String(item.type ?? 'text').trim().toLowerCase()
+                        type: String(item.type ?? 'text')
+                            .trim()
+                            .toLowerCase()
                     }))
                 }
             } catch {
@@ -685,14 +706,10 @@ function parseEarnFlightHtml(html) {
     const unescaped = html.replace(/\\"/g, '"')
 
     const availMatches = [...unescaped.matchAll(/"availablePoints"\s*:\s*(?:"(\d+)"|(\d+))/g)]
-    const availablePoints = availMatches.length
-        ? toSafeInt(availMatches.at(-1)[1] ?? availMatches.at(-1)[2])
-        : null
+    const availablePoints = availMatches.length ? toSafeInt(availMatches.at(-1)[1] ?? availMatches.at(-1)[2]) : null
 
     const lifeMatches = [...unescaped.matchAll(/"(?:lifetimeEarn|lifetimePoints)"\s*:\s*(?:"(\d+)"|(\d+))/g)]
-    const lifetimePoints = lifeMatches.length
-        ? toSafeInt(lifeMatches.at(-1)[1] ?? lifeMatches.at(-1)[2])
-        : null
+    const lifetimePoints = lifeMatches.length ? toSafeInt(lifeMatches.at(-1)[1] ?? lifeMatches.at(-1)[2]) : null
 
     const redeemedMatches = [...unescaped.matchAll(/"lifetimePointsRedeemed"\s*:\s*(?:"(\d+)"|(\d+))/g)]
     const lifetimePointsRedeemed = redeemedMatches.length
@@ -725,6 +742,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
         return {
             email,
             ok: false,
+            sessionIssue: true,
             error: 'Không tìm thấy cơ sở dữ liệu phiên sessions.db',
             syncedAt: new Date().toISOString()
         }
@@ -752,6 +770,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
         return {
             email,
             ok: false,
+            sessionIssue: true,
             error: 'Tài khoản chưa có cookies phiên đăng nhập trong sessions.db',
             syncedAt: new Date().toISOString()
         }
@@ -775,6 +794,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
         return {
             email,
             ok: false,
+            sessionIssue: true,
             error: 'Phiên đăng nhập rỗng (0 cookies)',
             syncedAt: new Date().toISOString()
         }
@@ -787,6 +807,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
     const snapshot = {
         email,
         ok: false,
+        sessionIssue: false,
         source: null,
         availablePoints: null,
         lifetimePoints: null,
@@ -829,18 +850,14 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
                 snapshot.lifetimeGivingPoints = toSafeInt(
                     userStatus.lifetimeGivingPoints ?? userInfo.lifetimeGivingPoints
                 )
-                snapshot.level =
-                    normalizeLevel(userStatus.levelInfo?.activeLevel) ?? normalizeLevel(userStatus.level)
+                snapshot.level = normalizeLevel(userStatus.levelInfo?.activeLevel) ?? normalizeLevel(userStatus.level)
                 snapshot.pointsProgress = toSafeInt(userStatus.levelInfo?.progress)
                 const progMax = toSafeInt(userStatus.levelInfo?.progressMax)
                 if (snapshot.pointsProgress !== null && progMax !== null) {
                     snapshot.pointsRemaining = Math.max(0, progMax - snapshot.pointsProgress)
                 }
-                snapshot.country = (
-                    userInfo.rewardsCountry ??
-                    userInfo.profile?.attributes?.country ??
-                    ''
-                ).toUpperCase() || null
+                snapshot.country =
+                    (userInfo.rewardsCountry ?? userInfo.profile?.attributes?.country ?? '').toUpperCase() || null
                 snapshot.counters = parseCounters(userStatus.counters)
                 snapshot.catalogItemCount = Array.isArray(userInfo.catalogItems) ? userInfo.catalogItems.length : 0
 
@@ -925,12 +942,11 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
                 snapshot.ok = true
                 snapshot.source = snapshot.source ? `${snapshot.source}+rewards-api` : 'rewards-api'
                 snapshot.availablePoints ??= balance
-                if (!snapshot.lifetimePoints) snapshot.lifetimePoints = toSafeInt(userStatus.lifetimePoints)
-                if (!snapshot.lifetimePointsRedeemed) {
+                if (snapshot.lifetimePoints == null) snapshot.lifetimePoints = toSafeInt(userStatus.lifetimePoints)
+                if (snapshot.lifetimePointsRedeemed == null) {
                     snapshot.lifetimePointsRedeemed = toSafeInt(userStatus.lifetimePointsRedeemed)
                 }
-                snapshot.level ??=
-                    normalizeLevel(userStatus.levelInfo?.activeLevel) ?? normalizeLevel(userStatus.level)
+                snapshot.level ??= normalizeLevel(userStatus.levelInfo?.activeLevel) ?? normalizeLevel(userStatus.level)
                 snapshot.counters ??= parseCounters(userStatus.counters)
 
                 if (dash?.streakPromotion) {
@@ -970,10 +986,10 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
                     snapshot.ok = true
                     snapshot.source = snapshot.source ? `${snapshot.source}+earn-flight` : 'earn-flight'
                     snapshot.availablePoints ??= parsed.availablePoints
-                    if (!snapshot.lifetimePoints && parsed.lifetimePoints) {
+                    if (snapshot.lifetimePoints == null && parsed.lifetimePoints) {
                         snapshot.lifetimePoints = parsed.lifetimePoints
                     }
-                    if (!snapshot.lifetimePointsRedeemed && parsed.lifetimePointsRedeemed) {
+                    if (snapshot.lifetimePointsRedeemed == null && parsed.lifetimePointsRedeemed) {
                         snapshot.lifetimePointsRedeemed = parsed.lifetimePointsRedeemed
                     }
                     snapshot.level ??= parsed.level
@@ -1014,6 +1030,7 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
             const ohRes = await sessionRequest(impit, jar, REWARDS_ORDERHISTORY_URL, baseHeaders, false)
             if (ohRes.status >= 200 && ohRes.status < 300 && typeof ohRes.text === 'string') {
                 const historyItems = parseOrderHistoryHtml(ohRes.text)
+                if (!historyItems.length) snapshot.partial = true
                 const actionId = historyItems.some(i => i.hasRedeemInstructions)
                     ? await resolveGetCodeActionId(impit, baseHeaders, ohRes.text)
                     : null
@@ -1038,7 +1055,13 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
 
                     let credentials = existing?.credentials ?? []
                     if (item.hasRedeemInstructions && actionId) {
-                        const fetchedCreds = await fetchOrderCredentials(impit, jar, baseHeaders, actionId, item.orderId)
+                        const fetchedCreds = await fetchOrderCredentials(
+                            impit,
+                            jar,
+                            baseHeaders,
+                            actionId,
+                            item.orderId
+                        )
                         if (fetchedCreds?.length) {
                             credentials = fetchedCreds
                         }
@@ -1046,7 +1069,10 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
 
                     const urlCred = credentials.find(c => c.type === 'url' || /^https?:\/\//i.test(c.value))
                     const codeCred = credentials.find(
-                        c => c.type === 'code' || c.type === 'pin' || (!/^https?:\/\//i.test(c.value) && c.type !== 'date')
+                        c =>
+                            c.type === 'code' ||
+                            c.type === 'pin' ||
+                            (!/^https?:\/\//i.test(c.value) && c.type !== 'date')
                     )
                     const pinCred = credentials.find(c => c.type === 'pin' || /pin/i.test(c.label))
                     const dateCred = credentials.find(c => c.type === 'date' || /expir|hết hạn/i.test(c.label))
@@ -1095,21 +1121,21 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
                     }
                     discoveredOrders.set(item.orderId, mergedOrder)
                 }
-            }
+            } else snapshot.partial = true
         } catch {
-            /* ignore orderhistory errors */
+            snapshot.partial = true
         }
     }
 
     if (jar.changed) {
         const writeDb = openSessionDb(dbPath)
         try {
-            const newState = JSON.stringify({ cookies: jar.cookies, origins: [] })
+            const newState = JSON.stringify({ ...storageState, cookies: jar.cookies })
             writeDb
                 .prepare(
-                    'UPDATE sessions SET storage_state = ?, updated_at = ? WHERE LOWER(email) = LOWER(?) AND platform = ?'
+                    'UPDATE sessions SET storage_state = ?, updated_at = ? WHERE LOWER(email) = LOWER(?) AND platform = ? AND updated_at = ? AND storage_state = ?'
                 )
-                .run(newState, Date.now(), email, sessionRow.platform)
+                .run(newState, Date.now(), email, sessionRow.platform, sessionRow.updated_at, sessionRow.storage_state)
         } catch {
             /* ignore */
         } finally {
@@ -1123,10 +1149,12 @@ export async function collectSingleAccountRewards(projectRoot, sessionPath, emai
         snapshot.lifetimePointsRedeemed = redeemedFromOrders
     }
     if (!snapshot.lifetimePoints && snapshot.availablePoints !== null) {
+        snapshot.estimated = true
         snapshot.lifetimePoints = snapshot.availablePoints + (snapshot.lifetimePointsRedeemed || 0)
     }
 
     if (!snapshot.ok) {
+        snapshot.sessionIssue = !!jar.sessionIssue
         snapshot.error =
             'Không đọc được điểm trực tiếp qua HTTP (Phiên có thể cần làm mới bằng npm run manual-login hoặc chạy bot)'
     }

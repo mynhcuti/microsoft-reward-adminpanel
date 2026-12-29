@@ -80,6 +80,8 @@ export interface ConfigActivities {
     searchOnBing: boolean
 }
 
+export type NotificationEvent = 'summary' | 'session' | 'voucher' | 'logs'
+
 export interface ConfigWebhook {
     discord?: WebhookDiscordConfig
     ntfy?: WebhookNtfyConfig
@@ -96,11 +98,13 @@ export interface LogFilter {
 }
 
 export interface WebhookDiscordConfig {
+    events?: NotificationEvent[]
     enabled: boolean
     url: string
 }
 
 export interface WebhookNtfyConfig {
+    events?: NotificationEvent[]
     enabled?: boolean
     url: string
     topic?: string
@@ -111,6 +115,7 @@ export interface WebhookNtfyConfig {
 }
 
 export interface WebhookTelegramConfig {
+    events?: NotificationEvent[]
     enabled?: boolean
     botToken: string
     chatId: string | number

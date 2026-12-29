@@ -35,6 +35,7 @@ RUN ./node_modules/.bin/patchright install --with-deps chromium \
 # The entrypoint prepares config/config.json from built-in defaults in the persisted config volume.
 COPY --chmod=755 scripts/docker/run_daily.sh ./scripts/docker/run_daily.sh
 COPY --chmod=755 scripts/docker/healthcheck.sh ./scripts/docker/healthcheck.sh
+COPY admin/ ./admin/
 COPY scripts/lib/ ./scripts/lib/
 COPY scripts/main/ ./scripts/main/
 COPY --chmod=644 scripts/package.json ./scripts/package.json

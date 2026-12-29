@@ -1,0 +1,21 @@
+services:
+    microsoft-rewards-script:
+        command: ['node', 'scripts/main/adminServer.js']
+        environment:
+            ADMIN_HOST: '0.0.0.0'
+            ADMIN_PORT: '3020'
+            ADMIN_TOKEN: '${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}'
+            ADMIN_ORIGIN: 'http://127.0.0.1:3020'
+            ADMIN_READ_ONLY: '${ADMIN_READ_ONLY:-true}'
+            ADMIN_SYNC_ON_START: 'false'
+            API_MODE: 'false'
+            RUN_ON_START: 'false'
+            TZ: '${TZ:-Asia/Ho_Chi_Minh}'
+        ports:
+            - '127.0.0.1:3020:3020'
+        healthcheck:
+            test:
+                - CMD
+                - node
+                - -e
+                - "fetch('http://127.0.0.1:3020/',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

@@ -10,557 +10,889 @@
 <!-- Lucian UX/UI Prompt #438 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#438 -->
 <!-- Lucian UX/UI Prompt #098 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#098 -->
 <!-- Lucian UX/UI Prompt #166 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#166 -->
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi" data-theme="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Microsoft Rewards · Admin Panel</title>
-  <link rel="stylesheet" href="./styles.css" />
-  <!-- Official Lenis Smooth Scroll CDN (with local engine fallback in app.js) -->
-  <script src="https://unpkg.com/lenis@1.3.1/dist/lenis.min.js" defer></script>
-</head>
-<body>
-  <div class="lenis-progress-bar" id="lenisProgressBar" aria-hidden="true"></div>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Microsoft Rewards · Admin Panel</title>
+        <link rel="stylesheet" href="./styles.css" />
+        <link rel="stylesheet" href="./access.css" />
+        <!-- Official Lenis Smooth Scroll CDN (with local engine fallback in app.js) -->
+    </head>
+    <body>
+        <div class="lenis-progress-bar" id="lenisProgressBar" aria-hidden="true"></div>
 
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand-wrap">
-        <div class="brand-logo" aria-hidden="true">
-          <img src="./sakura.jpg" alt="Sakura Logo" class="brand-logo-img" />
-        </div>
-        <div>
-          <h1 class="brand-title">
-            Rewards Vault Admin
-            <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
-            <span class="lenis-pill" id="lenisStatusBadge">Lenis Smooth</span>
-          </h1>
-          <p class="brand-sub" id="syncStatusText">Đang đồng bộ từ .env &amp; sessions.db...</p>
-        </div>
-      </div>
-
-      <!-- Lucian #416 Segmented Navigation Tabs -->
-      <nav class="ux" aria-label="Điều hướng chính">
-        <div class="u416-tl" id="mainTablist" role="tablist" aria-label="Chế độ xem">
-          <span class="u416-th" id="mainTabThumb" aria-hidden="true"></span>
-          <button class="u416-tab" type="button" role="tab" data-tab="overview" aria-selected="true">Tổng quan</button>
-          <button class="u416-tab" type="button" role="tab" data-tab="accounts" aria-selected="false" tabindex="-1">
-            Tài khoản <span class="tab-count" id="navAccCount">0</span>
-          </button>
-          <button class="u416-tab" type="button" role="tab" data-tab="vouchers" aria-selected="false" tabindex="-1">
-            Kho Voucher <span class="tab-count" id="navVoucherCount">0</span>
-          </button>
-          <button class="u416-tab" type="button" role="tab" data-tab="runner" aria-selected="false" tabindex="-1">
-            Chạy Bot <span class="tab-count" id="navRunnerBadge">IDLE</span>
-          </button>
-          <button class="u416-tab" type="button" role="tab" data-tab="analytics" aria-selected="false" tabindex="-1">Phân tích</button>
-        </div>
-      </nav>
-
-      <div class="header-actions ux">
-        <button type="button" class="btn btn-sm" id="btnRefresh" aria-label="Thu thập dữ liệu trực tiếp từ Microsoft Rewards">
-          <svg id="syncIconSvg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-            <path d="M16 16h5v5" />
-          </svg>
-          <span id="btnRefreshLabel">Thu thập Rewards</span>
-        </button>
-
-        <!-- Lucian #219 Sun/Moon Theme Switcher -->
-        <button type="button" class="u219-tg" id="btnThemeToggle" aria-label="Đổi giao diện Sáng / Tối">
-          <svg class="u219-sun" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="3" fill="currentColor" />
-            <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-              <path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" />
-            </g>
-          </svg>
-          <svg class="u219-moon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M13.5 9.8A5.6 5.6 0 0 1 6.2 2.5a5.6 5.6 0 1 0 7.3 7.3z" fill="currentColor" />
-          </svg>
-        </button>
-
-        <button type="button" class="btn btn-primary" id="btnOpenAddVoucher">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Thêm Voucher
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="main-wrap">
-    <!-- Floating Active Bot Run Banner (visible on any tab while bot is running) -->
-    <div class="runner-active-banner" id="globalRunnerBanner" hidden>
-      <div style="display:flex;align-items:center;gap:12px">
-        <span class="u438-sp" aria-hidden="true"></span>
-        <div>
-          <b id="bannerRunTitle" style="font-size:13.5px;display:block">Bot đang chạy cày điểm Microsoft Rewards...</b>
-          <small id="bannerRunSub" class="mono" style="font-size:12px;color:var(--fg-secondary)">Đang khởi tạo tiến trình...</small>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <button type="button" class="btn btn-sm" data-goto-tab="runner">Mở màn hình Live &rarr;</button>
-        <button type="button" class="btn btn-sm btn-danger-soft" id="btnBannerStop">Dừng Bot</button>
-      </div>
-    </div>
-
-    <!-- Lucian #426 Rolling Odometer KPI Strip -->
-    <section class="ux u426" aria-label="Chỉ số tổng quan">
-      <ul class="u426-cd" id="kpiStrip">
-        <li class="u426-c" data-kpi="accounts" data-v="0">
-          <span class="u426-n"></span>
-          <small>Tài khoản sử dụng</small>
-          <span class="u426-sub" id="kpiSubSessions">0/0 phiên sẵn sàng</span>
-        </li>
-        <li class="u426-c" data-kpi="vouchers" data-v="0">
-          <span class="u426-n"></span>
-          <small>Tổng Voucher đã đổi</small>
-          <span class="u426-sub" id="kpiSubAvailable">0 mã chưa dùng</span>
-        </li>
-        <li class="u426-c" data-kpi="points" data-v="0">
-          <span class="u426-n"></span>
-          <small>Điểm đã quy đổi</small>
-          <span class="u426-sub" id="kpiSubBalance">Số dư hiện tại: 0 pts</span>
-        </li>
-        <li class="u426-c" data-kpi="value" data-v="0₫">
-          <span class="u426-n"></span>
-          <small>Tổng giá trị quy đổi</small>
-          <span class="u426-sub" id="kpiSubMode">Chế độ: Browser</span>
-        </li>
-      </ul>
-    </section>
-
-    <!-- TAB 1: OVERVIEW -->
-    <section class="view-section" id="view-overview" role="tabpanel">
-      <div class="overview-grid">
-        <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title">Danh sách tài khoản đang dùng</h2>
-              <p class="section-desc">Đọc trực tiếp từ cấu hình <code class="mono">.env</code> và cơ sở dữ liệu phiên <code class="mono">sessions.db</code></p>
-            </div>
-            <button type="button" class="btn btn-sm btn-ghost" data-goto-tab="accounts">Xem chi tiết &rarr;</button>
-          </div>
-          <div class="accounts-grid" id="overviewAccountsGrid"></div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title">Thống kê quy đổi theo kỳ</h2>
-              <p class="section-desc">Di chuột hoặc dùng phím mũi tên trên cột để đối chiếu</p>
-            </div>
-          </div>
-
-          <!-- Lucian #095 Morphing Bar Chart -->
-          <div class="ux u095" id="overviewChart">
-            <div class="u095-h">
-              <div>
-                <div class="u095-top">
-                  <small class="u095-lab">Tuần này</small>
-                  <span class="u095-dl"></span>
+        <header class="app-header">
+            <div class="header-inner">
+                <div class="brand-wrap">
+                    <div class="brand-logo" aria-hidden="true">
+                        <img src="./sakura.jpg" alt="Sakura Logo" class="brand-logo-img" />
+                    </div>
+                    <div>
+                        <h1 class="brand-title">
+                            Rewards Vault Admin
+                            <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+                            <span class="lenis-pill" id="lenisStatusBadge">Lenis Smooth</span>
+                        </h1>
+                        <p class="brand-sub" id="syncStatusText">Đang đồng bộ từ .env &amp; sessions.db...</p>
+                        <span id="streamState" role="status" class="badge">Đang kết nối</span>
+                        <button class="btn btn-sm btn-ghost" id="adminLogout">Đăng xuất</button>
+                    </div>
                 </div>
-                <div class="u095-v"><b>0₫</b></div>
-              </div>
-              <div class="u095-seg" role="group" aria-label="Chu kỳ thống kê">
-                <button type="button" aria-pressed="true">7N</button>
-                <button type="button" aria-pressed="false">4T</button>
-                <button type="button" aria-pressed="false">12T</button>
-              </div>
+
+                <!-- Lucian #416 Segmented Navigation Tabs -->
+                <nav class="ux" aria-label="Điều hướng chính">
+                    <div class="u416-tl" id="mainTablist" role="tablist" aria-label="Chế độ xem">
+                        <span class="u416-th" id="mainTabThumb" aria-hidden="true"></span>
+                        <button class="u416-tab" type="button" role="tab" data-tab="overview" aria-selected="true">
+                            Tổng quan
+                        </button>
+                        <button
+                            class="u416-tab"
+                            type="button"
+                            role="tab"
+                            data-tab="accounts"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Tài khoản <span class="tab-count" id="navAccCount">0</span>
+                        </button>
+                        <button
+                            class="u416-tab"
+                            type="button"
+                            role="tab"
+                            data-tab="vouchers"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Kho Voucher <span class="tab-count" id="navVoucherCount">0</span>
+                        </button>
+                        <button
+                            class="u416-tab"
+                            type="button"
+                            role="tab"
+                            data-tab="runner"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Chạy Bot <span class="tab-count" id="navRunnerBadge">IDLE</span>
+                        </button>
+                        <button
+                            class="u416-tab"
+                            type="button"
+                            role="tab"
+                            data-tab="analytics"
+                            aria-selected="false"
+                            tabindex="-1"
+                        >
+                            Phân tích
+                        </button>
+                    </div>
+                </nav>
+
+                <div class="header-actions ux">
+                    <button
+                        type="button"
+                        class="btn btn-sm"
+                        id="btnRefresh"
+                        aria-label="Thu thập dữ liệu trực tiếp từ Microsoft Rewards"
+                    >
+                        <svg
+                            id="syncIconSvg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                            <path d="M3 3v5h5" />
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                            <path d="M16 16h5v5" />
+                        </svg>
+                        <span id="btnRefreshLabel">Thu thập Rewards</span>
+                    </button>
+
+                    <!-- Lucian #219 Sun/Moon Theme Switcher -->
+                    <button type="button" class="u219-tg" id="btnThemeToggle" aria-label="Đổi giao diện Sáng / Tối">
+                        <svg class="u219-sun" viewBox="0 0 16 16" aria-hidden="true">
+                            <circle cx="8" cy="8" r="3" fill="currentColor" />
+                            <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                                <path
+                                    d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"
+                                />
+                            </g>
+                        </svg>
+                        <svg class="u219-moon" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M13.5 9.8A5.6 5.6 0 0 1 6.2 2.5a5.6 5.6 0 1 0 7.3 7.3z" fill="currentColor" />
+                        </svg>
+                    </button>
+
+                    <button type="button" class="btn btn-primary" id="btnOpenAddVoucher">
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 5v14M5 12h14" />
+                        </svg>
+                        Thêm Voucher
+                    </button>
+                </div>
             </div>
-            <div class="u095-ch">
-              <div class="u095-grid" aria-hidden="true"></div>
-              <div class="u095-bars" role="group" aria-label="Cột giá trị quy đổi"></div>
-              <div class="u095-avg" aria-hidden="true"><span>TB</span></div>
-              <div class="u095-tip" aria-hidden="true"><span></span><small></small></div>
+        </header>
+
+        <main class="main-wrap">
+            <!-- Floating Active Bot Run Banner (visible on any tab while bot is running) -->
+            <div class="runner-active-banner" id="globalRunnerBanner" hidden>
+                <div style="display: flex; align-items: center; gap: 12px">
+                    <span class="u438-sp" aria-hidden="true"></span>
+                    <div>
+                        <b id="bannerRunTitle" style="font-size: 13.5px; display: block"
+                            >Bot đang chạy cày điểm Microsoft Rewards...</b
+                        >
+                        <small id="bannerRunSub" class="mono" style="font-size: 12px; color: var(--fg-secondary)"
+                            >Đang khởi tạo tiến trình...</small
+                        >
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px">
+                    <button type="button" class="btn btn-sm" data-goto-tab="runner">Mở màn hình Live &rarr;</button>
+                    <button type="button" class="btn btn-sm btn-danger-soft" id="btnBannerStop">Dừng Bot</button>
+                </div>
             </div>
-          </div>
-        </div>
-      </div>
 
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">Voucher quy đổi gần đây</h2>
-            <p class="section-desc">Nhấn vào cuống vé <strong>Mở mã</strong> bên phải để xé vé và sao chép mã PIN/Code</p>
-          </div>
-          <button type="button" class="btn btn-sm" data-goto-tab="vouchers">Mở toàn bộ Kho Voucher</button>
-        </div>
-        <div class="vouchers-grid" id="recentVouchersGrid"></div>
-      </div>
-    </section>
+            <!-- Lucian #426 Rolling Odometer KPI Strip -->
+            <section class="ux u426" aria-label="Chỉ số tổng quan">
+                <ul class="u426-cd" id="kpiStrip">
+                    <li class="u426-c" data-kpi="accounts" data-v="0">
+                        <span class="u426-n"></span>
+                        <small>Tài khoản sử dụng</small>
+                        <span class="u426-sub" id="kpiSubSessions">0/0 phiên sẵn sàng</span>
+                    </li>
+                    <li class="u426-c" data-kpi="vouchers" data-v="0">
+                        <span class="u426-n"></span>
+                        <small>Tổng Voucher đã đổi</small>
+                        <span class="u426-sub" id="kpiSubAvailable">0 mã chưa dùng</span>
+                    </li>
+                    <li class="u426-c" data-kpi="points" data-v="0">
+                        <span class="u426-n"></span>
+                        <small>Điểm đã quy đổi</small>
+                        <span class="u426-sub" id="kpiSubBalance">Số dư hiện tại: 0 pts</span>
+                    </li>
+                    <li class="u426-c" data-kpi="value" data-v="0₫">
+                        <span class="u426-n"></span>
+                        <small>Tổng giá trị quy đổi</small>
+                        <span class="u426-sub" id="kpiSubMode">Chế độ: Browser</span>
+                    </li>
+                </ul>
+            </section>
 
-    <!-- TAB 2: ACCOUNTS -->
-    <section class="view-section" id="view-accounts" role="tabpanel" hidden>
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">Quản lý Tài khoản Microsoft Rewards</h2>
-          <p class="section-desc">Theo dõi trạng thái phiên Desktop/Mobile, vùng quốc gia, mục tiêu điểm và tổng số voucher mỗi tài khoản đã đổi</p>
-        </div>
-      </div>
-      <div class="accounts-grid" id="fullAccountsGrid"></div>
-    </section>
+            <!-- TAB 1: OVERVIEW -->
+            <section class="view-section" id="view-overview" role="tabpanel">
+                <div class="overview-grid">
+                    <div style="display: flex; flex-direction: column; gap: 16px">
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Danh sách tài khoản đang dùng</h2>
+                                <p class="section-desc">
+                                    Đọc trực tiếp từ cấu hình <code class="mono">.env</code> và cơ sở dữ liệu phiên
+                                    <code class="mono">sessions.db</code>
+                                </p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-ghost" data-goto-tab="accounts">
+                                Xem chi tiết &rarr;
+                            </button>
+                        </div>
+                        <div class="accounts-grid" id="overviewAccountsGrid"></div>
+                    </div>
 
-    <!-- TAB 3: VOUCHERS VAULT -->
-    <section class="view-section" id="view-vouchers" role="tabpanel" hidden>
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">Kho Voucher Đã Quy Đổi</h2>
-          <p class="section-desc">Lưu trữ cục bộ an toàn trong <code class="mono">config/admin-store.json</code> (đã nằm trong <code class="mono">.gitignore</code>)</p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" id="btnToggleVoucherView">Chế độ: Thẻ vé cào</button>
-          <button type="button" class="btn btn-sm" id="btnExportJson">Xuất JSON</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnAddVoucherVault">+ Ghi nhận Voucher</button>
-        </div>
-      </div>
+                    <div style="display: flex; flex-direction: column; gap: 16px">
+                        <div class="section-head">
+                            <div>
+                                <h2 class="section-title">Thống kê quy đổi theo kỳ</h2>
+                                <p class="section-desc">Di chuột hoặc dùng phím mũi tên trên cột để đối chiếu</p>
+                            </div>
+                        </div>
 
-      <div class="voucher-toolbar">
-        <div class="toolbar-left">
-          <!-- Lucian #430 Searchable Account Combobox -->
-          <div class="ux u430" id="accountFilterPicker">
-            <div class="u430-w">
-              <button type="button" class="u430-tr" aria-haspopup="listbox" aria-expanded="false" aria-label="Lọc theo tài khoản">
-                <span class="u430-who"></span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-              </button>
-              <div class="u430-pop" data-lenis-prevent>
-                <label class="u430-s">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-                  <input class="u430-q" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="Tìm email tài khoản" placeholder="Tìm email hoặc tên gợi nhớ..." autocomplete="off" spellcheck="false" />
-                </label>
-                <div class="u430-lb" role="listbox" aria-label="Danh sách tài khoản" data-lenis-prevent></div>
-              </div>
+                        <!-- Lucian #095 Morphing Bar Chart -->
+                        <div class="ux u095" id="overviewChart">
+                            <div class="u095-h">
+                                <div>
+                                    <div class="u095-top">
+                                        <small class="u095-lab">Tuần này</small>
+                                        <span class="u095-dl"></span>
+                                    </div>
+                                    <div class="u095-v"><b>0₫</b></div>
+                                </div>
+                                <div class="u095-seg" role="group" aria-label="Chu kỳ thống kê">
+                                    <button type="button" aria-pressed="true">7N</button>
+                                    <button type="button" aria-pressed="false">4T</button>
+                                    <button type="button" aria-pressed="false">12T</button>
+                                </div>
+                            </div>
+                            <div class="u095-ch">
+                                <div class="u095-grid" aria-hidden="true"></div>
+                                <div class="u095-bars" role="group" aria-label="Cột giá trị quy đổi"></div>
+                                <div class="u095-avg" aria-hidden="true"><span>TB</span></div>
+                                <div class="u095-tip" aria-hidden="true"><span></span><small></small></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 14px">
+                    <div class="section-head">
+                        <div>
+                            <h2 class="section-title">Voucher quy đổi gần đây</h2>
+                            <p class="section-desc">
+                                Nhấn vào cuống vé <strong>Mở mã</strong> bên phải để xé vé và sao chép mã PIN/Code
+                            </p>
+                        </div>
+                        <button type="button" class="btn btn-sm" data-goto-tab="vouchers">
+                            Mở toàn bộ Kho Voucher
+                        </button>
+                    </div>
+                    <div class="vouchers-grid" id="recentVouchersGrid"></div>
+                </div>
+            </section>
+
+            <!-- TAB 2: ACCOUNTS -->
+            <section class="view-section" id="view-accounts" role="tabpanel" hidden>
+                <div class="section-head">
+                    <div>
+                        <h2 class="section-title">Quản lý Tài khoản Microsoft Rewards</h2>
+                        <p class="section-desc">
+                            Theo dõi trạng thái phiên Desktop/Mobile, vùng quốc gia, mục tiêu điểm và tổng số voucher
+                            mỗi tài khoản đã đổi
+                        </p>
+                    </div>
+                </div>
+                <div class="accounts-grid" id="fullAccountsGrid"></div>
+            </section>
+
+            <!-- TAB 3: VOUCHERS VAULT -->
+            <section class="view-section" id="view-vouchers" role="tabpanel" hidden>
+                <div class="section-head">
+                    <div>
+                        <h2 class="section-title">Kho Voucher Đã Quy Đổi</h2>
+                        <p class="section-desc">
+                            Lưu trữ cục bộ an toàn trong <code class="mono">config/admin-store.json</code> (đã nằm trong
+                            <code class="mono">.gitignore</code>)
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                        <button type="button" class="btn btn-sm" id="btnToggleVoucherView">Chế độ: Thẻ vé cào</button>
+                        <button type="button" class="btn btn-sm" id="btnExportJson">Xuất JSON</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="btnAddVoucherVault">
+                            + Ghi nhận Voucher
+                        </button>
+                    </div>
+                </div>
+
+                <div class="voucher-toolbar">
+                    <div class="toolbar-left">
+                        <!-- Lucian #430 Searchable Account Combobox -->
+                        <div class="ux u430" id="accountFilterPicker">
+                            <div class="u430-w">
+                                <button
+                                    type="button"
+                                    class="u430-tr"
+                                    aria-haspopup="listbox"
+                                    aria-expanded="false"
+                                    aria-label="Lọc theo tài khoản"
+                                >
+                                    <span class="u430-who"></span>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                                </button>
+                                <div class="u430-pop" data-lenis-prevent>
+                                    <label class="u430-s">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <circle cx="11" cy="11" r="6.5" />
+                                            <path d="m20 20-4.2-4.2" />
+                                        </svg>
+                                        <input
+                                            class="u430-q"
+                                            type="text"
+                                            role="combobox"
+                                            aria-expanded="false"
+                                            aria-autocomplete="list"
+                                            aria-label="Tìm email tài khoản"
+                                            placeholder="Tìm email hoặc tên gợi nhớ..."
+                                            autocomplete="off"
+                                            spellcheck="false"
+                                        />
+                                    </label>
+                                    <div
+                                        class="u430-lb"
+                                        role="listbox"
+                                        aria-label="Danh sách tài khoản"
+                                        data-lenis-prevent
+                                    ></div>
+                                </div>
+                            </div>
+                            <p class="u430-live" role="status"></p>
+                        </div>
+
+                        <div class="search-input-wrap">
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                aria-hidden="true"
+                            >
+                                <circle cx="11" cy="11" r="7" />
+                                <path d="m20 20-4-4" />
+                            </svg>
+                            <input
+                                type="search"
+                                id="voucherSearchInput"
+                                class="search-input"
+                                placeholder="Tìm thương hiệu, mã code, ghi chú..."
+                                aria-label="Tìm kiếm voucher"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="filter-pills" role="group" aria-label="Lọc trạng thái voucher">
+                        <button type="button" class="filter-chip" data-status-filter="all" aria-pressed="true">
+                            Tất cả
+                        </button>
+                        <button type="button" class="filter-chip" data-status-filter="available" aria-pressed="false">
+                            Chưa dùng
+                        </button>
+                        <button type="button" class="filter-chip" data-status-filter="used" aria-pressed="false">
+                            Đã dùng
+                        </button>
+                        <button type="button" class="filter-chip" data-status-filter="pending" aria-pressed="false">
+                            Đang chờ
+                        </button>
+                    </div>
+                </div>
+
+                <div id="vouchersVaultContainer"></div>
+            </section>
+
+            <!-- TAB 4: LIVE BOT RUNNER & TELEMETRY CONSOLE -->
+            <section class="view-section" id="view-runner" role="tabpanel" hidden>
+                <div class="runner-dock ux">
+                    <div>
+                        <h2 class="section-title">Trung Tâm Điều Khiển &amp; Chạy Microsoft Rewards Script</h2>
+                        <p class="section-desc">
+                            Khởi chạy tiến trình tự động cày điểm hoặc làm mới phiên đăng nhập và theo dõi trực tiếp qua
+                            luồng SSE
+                        </p>
+                    </div>
+                    <div class="runner-controls">
+                        <select id="runAccountSelect" class="runner-select" aria-label="Chọn tài khoản chạy">
+                            <option value="all">Tất cả tài khoản (Tuần tự)</option>
+                        </select>
+                        <select id="runModeSelect" class="runner-select" aria-label="Chọn chế độ chạy">
+                            <option value="browser">Chế độ: Browser (GhostCursor)</option>
+                            <option value="api">Chế độ: API (HTTP nhanh)</option>
+                        </select>
+                        <select id="runHeadlessSelect" class="runner-select" aria-label="Hiển thị trình duyệt">
+                            <option value="false">Hiển thị cửa sổ Chromium</option>
+                            <option value="true">Chạy ẩn (Headless)</option>
+                        </select>
+
+                        <!-- Lucian #438 Loading to Done Start Button -->
+                        <button type="button" class="u438-b" id="btnStartBot" data-s="idle">
+                            <span id="btnStartBotIcon" aria-hidden="true">&#9654;</span>
+                            <span id="btnStartBotLabel">Bắt đầu chạy Script</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="btn"
+                            id="btnRegenSessions"
+                            title="Chỉ đăng nhập lại để làm mới cookies vào sessions.db"
+                        >
+                            Làm mới Phiên
+                        </button>
+                        <button type="button" class="btn btn-danger-soft" id="btnStopBot" hidden>
+                            &#9632; Dừng an toàn
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-danger-soft"
+                            id="btnForceStopBot"
+                            hidden
+                            title="Buộc đóng tiến trình ngay lập tức"
+                        >
+                            Buộc dừng
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lucian #083 Queue Bar Turning Into Progress -->
+                <div class="ux u083 is-idle" id="runnerProgressCard">
+                    <div class="u083-h">
+                        <div class="u083-icon" aria-hidden="true">
+                            <svg
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <polygon points="5 3 19 12 5 21 5 3" />
+                            </svg>
+                        </div>
+                        <div>
+                            <b id="u083Title">Hệ thống đang ở trạng thái chờ (Idle)</b>
+                            <small id="u083Subtitle" class="mono"
+                                >Chọn tài khoản và bấm "Bắt đầu chạy Script" để khởi chạy</small
+                            >
+                        </div>
+                        <span
+                            class="u083-pill"
+                            id="u083StatePill"
+                            role="status"
+                            aria-live="polite"
+                            style="--c: var(--ux-ink-3)"
+                            >IDLE</span
+                        >
+                    </div>
+                    <div
+                        class="u083-trk"
+                        role="progressbar"
+                        aria-label="Tiến độ phiên chạy"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                    >
+                        <span class="u083-seg a" aria-hidden="true"></span>
+                        <span class="u083-seg b" aria-hidden="true"></span>
+                        <span class="u083-fill" id="u083FillBar" aria-hidden="true"></span>
+                    </div>
+                    <div class="u083-meta">
+                        <span id="u083MetaLeft">Chưa có tiến trình hoạt động</span>
+                        <span id="u083MetaRight" class="mono">0%</span>
+                    </div>
+                </div>
+
+                <div class="overview-grid">
+                    <!-- Lucian #454 Agent Task Steps Pipeline -->
+                    <div class="ux u454">
+                        <div class="u454-c">
+                            <div class="u454-head">
+                                <div>
+                                    <b style="font-size: 15px">Chuỗi Chặng Thực Thi (Task Pipeline)</b>
+                                    <small
+                                        id="u454ActiveAccount"
+                                        class="mono"
+                                        style="display: block; font-size: 12px; color: var(--ux-ink-3); margin-top: 2px"
+                                        >Chờ khởi chạy tài khoản...</small
+                                    >
+                                </div>
+                                <span class="badge mono" id="u454TimerBadge">00:00</span>
+                            </div>
+                            <div style="position: relative">
+                                <i class="u454-tr" aria-hidden="true"><i id="u454TrackFill"></i></i>
+                                <ol class="u454-l" id="u454StepList" aria-label="Các chặng thực thi bot">
+                                    <li class="u454-s" data-step="init" data-s="wait">
+                                        <span class="u454-ic" aria-hidden="true"
+                                            ><i class="u454-d"></i><i class="u454-sp"></i
+                                            ><span class="u454-ck"
+                                                ><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span
+                                        ></span>
+                                        <span class="u454-t">1. Khởi tạo Context &amp; Xác thực Phiên</span>
+                                        <span class="u454-m" id="stepMetaInit">Chờ</span>
+                                    </li>
+                                    <li class="u454-s" data-step="activities" data-s="wait">
+                                        <span class="u454-ic" aria-hidden="true"
+                                            ><i class="u454-d"></i><i class="u454-sp"></i
+                                            ><span class="u454-ck"
+                                                ><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span
+                                        ></span>
+                                        <span class="u454-t">2. Daily Set, Khuyến mãi &amp; Punchcards</span>
+                                        <span class="u454-m" id="stepMetaActivities">Chờ</span>
+                                    </li>
+                                    <li class="u454-s" data-step="app" data-s="wait">
+                                        <span class="u454-ic" aria-hidden="true"
+                                            ><i class="u454-d"></i><i class="u454-sp"></i
+                                            ><span class="u454-ck"
+                                                ><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span
+                                        ></span>
+                                        <span class="u454-t">3. Mobile App (Daily Check-In &amp; Read to Earn)</span>
+                                        <span class="u454-m" id="stepMetaApp">Chờ</span>
+                                    </li>
+                                    <li class="u454-s" data-step="search" data-s="wait">
+                                        <span class="u454-ic" aria-hidden="true"
+                                            ><i class="u454-d"></i><i class="u454-sp"></i
+                                            ><span class="u454-ck"
+                                                ><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span
+                                        ></span>
+                                        <span class="u454-t">4. Tìm kiếm Bing (Desktop &amp; Mobile Search)</span>
+                                        <span class="u454-m" id="stepMetaSearch">Chờ</span>
+                                    </li>
+                                    <li class="u454-s" data-step="finish" data-s="wait">
+                                        <span class="u454-ic" aria-hidden="true"
+                                            ><i class="u454-d"></i><i class="u454-sp"></i
+                                            ><span class="u454-ck"
+                                                ><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" /></svg></span
+                                        ></span>
+                                        <span class="u454-t">5. Kiểm tra Streak Protection &amp; Đối soát điểm</span>
+                                        <span class="u454-m" id="stepMetaFinish">Chờ</span>
+                                    </li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lucian #098 Live Points Telemetry -->
+                    <div class="ux u098">
+                        <div class="u098-h">
+                            <span class="u098-live" aria-hidden="true"></span>
+                            <span>Điểm Thu Thập Trực Tiếp Trong Phiên Chạy</span>
+                        </div>
+                        <div class="u098-num">
+                            <span id="liveCurrentBalance" class="mono">4.802</span>
+                            <span style="font-size: 16px; font-weight: 700; color: var(--ux-ink-3)">pts</span>
+                            <span class="u098-gained mono" id="livePointsGained">+0 pts phiên này</span>
+                        </div>
+                        <div class="u098-sources">
+                            <div class="u098-src-box">
+                                <small>Tìm kiếm Desktop</small>
+                                <b id="liveSrcDesktop">+0 pts</b>
+                            </div>
+                            <div class="u098-src-box">
+                                <small>Tìm kiếm Mobile</small>
+                                <b id="liveSrcMobile">+0 pts</b>
+                            </div>
+                            <div class="u098-src-box">
+                                <small>Nhiệm vụ &amp; App</small>
+                                <b id="liveSrcActivities">+0 pts</b>
+                            </div>
+                        </div>
+                        <div
+                            style="
+                                margin-top: 14px;
+                                padding-top: 12px;
+                                border-top: 1px solid var(--ux-line);
+                                display: flex;
+                                justify-content: space-between;
+                                font-size: 12px;
+                                color: var(--ux-ink-3);
+                            "
+                        >
+                            <span id="liveLastExitText">Lần chạy gần nhất: Chưa có trong phiên này</span>
+                            <span id="livePidText" class="mono">PID: —</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lucian #166 Streaming Terminal Log Console -->
+                <div class="ux u166">
+                    <div class="u166-head">
+                        <div>
+                            <b style="font-size: 15px">Terminal Log Thời Gian Thực (SSE Stream)</b>
+                            <small id="u166LogCount" class="mono" style="margin-left: 8px; color: var(--ux-ink-3)"
+                                >0 dòng log</small
+                            >
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                            <button type="button" class="btn btn-sm" id="btnFilterWarnError" aria-pressed="false">
+                                Chỉ hiện Cảnh báo &amp; Lỗi
+                            </button>
+                            <button type="button" class="btn btn-sm" id="btnToggleAutoScroll" aria-pressed="true">
+                                Tự động cuộn: BẬT
+                            </button>
+                            <button type="button" class="btn btn-sm btn-ghost" id="btnClearTerminal">
+                                Xóa màn hình
+                            </button>
+                        </div>
+                    </div>
+                    <div
+                        class="u166-terminal"
+                        id="liveTerminalBox"
+                        role="log"
+                        aria-label="Nhật ký chạy bot trực tiếp"
+                        data-lenis-prevent
+                    ></div>
+                </div>
+            </section>
+
+            <!-- TAB 5: ANALYTICS & BOT CONFIG -->
+            <section class="view-section" id="view-analytics" role="tabpanel" hidden>
+                <div class="overview-grid">
+                    <div class="glass-card">
+                        <h3 class="section-title" style="margin-bottom: 6px">
+                            Phân bổ Voucher theo Tài khoản &amp; Thương hiệu
+                        </h3>
+                        <p class="section-desc" style="margin-bottom: 18px">
+                            Tỷ trọng điểm đã đổi và giá trị thực nhận trên từng tài khoản
+                        </p>
+                        <div id="analyticsBreakdown" style="display: flex; flex-direction: column; gap: 14px"></div>
+                    </div>
+
+                    <div class="glass-card">
+                        <h3 class="section-title" style="margin-bottom: 6px">Cấu hình Automation hiện hành</h3>
+                        <p class="section-desc" style="margin-bottom: 14px">
+                            Đọc trực tiếp từ <code class="mono">config.json</code> trong dự án
+                        </p>
+                        <div id="botConfigSummary"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- MODAL: ADD / EDIT VOUCHER -->
+        <div class="modal-backdrop" id="voucherModal" data-lenis-prevent hidden>
+            <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="voucherModalTitle">
+                <div class="modal-head">
+                    <h3 id="voucherModalTitle">Ghi nhận Voucher quy đổi mới</h3>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        id="btnCloseVoucherModal"
+                        aria-label="Đóng hộp thoại"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                <div style="margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--fg-muted)">
+                    Chọn nhanh mốc đổi phổ biến (Microsoft Rewards VN):
+                </div>
+                <div class="preset-grid" id="voucherPresets">
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Jollibee"
+                        data-title="Jollibee Thẻ quà tặng Việt Nam 100,000₫"
+                        data-label="100.000₫"
+                        data-vnd="100000"
+                        data-pts="5260"
+                        data-theme="rose"
+                    >
+                        Jollibee 100K (5.260 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Shopee"
+                        data-title="Shopee Gift Voucher 50.000₫"
+                        data-label="50.000₫"
+                        data-vnd="50000"
+                        data-pts="4650"
+                        data-theme="rose"
+                    >
+                        Shopee 50K (4.650 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Grab"
+                        data-title="GrabGifts 50.000₫"
+                        data-label="50.000₫"
+                        data-vnd="50000"
+                        data-pts="4650"
+                        data-theme="emerald"
+                    >
+                        Grab 50K (4.650 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Roblox"
+                        data-title="Roblox Digital Card — 100 Robux"
+                        data-label="100 Robux"
+                        data-vnd="35000"
+                        data-pts="1500"
+                        data-theme="violet"
+                    >
+                        100 Robux (1.500 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Roblox"
+                        data-title="Roblox Digital Card — 400 Robux"
+                        data-label="400 Robux"
+                        data-vnd="140000"
+                        data-pts="6000"
+                        data-theme="violet"
+                    >
+                        400 Robux (6.000 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="Viettel"
+                        data-title="Thẻ nạp điện thoại 50.000₫"
+                        data-label="50.000₫"
+                        data-vnd="50000"
+                        data-pts="4650"
+                        data-theme="blue"
+                    >
+                        Thẻ ĐT 50K (4.650 pts)
+                    </button>
+                    <button
+                        type="button"
+                        class="preset-btn"
+                        data-brand="CGV"
+                        data-title="CGV Vé xem phim / Gift 100.000₫"
+                        data-label="100.000₫"
+                        data-vnd="100000"
+                        data-pts="9300"
+                        data-theme="amber"
+                    >
+                        CGV 100K (9.300 pts)
+                    </button>
+                </div>
+
+                <form id="voucherForm">
+                    <div class="form-grid">
+                        <div class="form-field full">
+                            <label for="fAccountEmail">Tài khoản quy đổi</label>
+                            <select id="fAccountEmail" required></select>
+                        </div>
+                        <div class="form-field">
+                            <label for="fBrand">Thương hiệu / Loại</label>
+                            <input type="text" id="fBrand" placeholder="VD: Shopee, Grab, Roblox..." required />
+                        </div>
+                        <div class="form-field">
+                            <label for="fValueLabel">Mệnh giá hiển thị</label>
+                            <input type="text" id="fValueLabel" placeholder="VD: 50.000₫ hoặc 100 Robux" required />
+                        </div>
+                        <div class="form-field full">
+                            <label for="fTitle">Tên chi tiết Voucher</label>
+                            <input type="text" id="fTitle" placeholder="VD: Shopee Gift Voucher 50.000₫" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="fPointsSpent">Số điểm Rewards đã dùng</label>
+                            <input type="number" id="fPointsSpent" min="0" step="10" value="4650" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="fAmountVnd">Giá trị quy đổi (VNĐ)</label>
+                            <input type="number" id="fAmountVnd" min="0" step="1000" value="50000" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="fCode">Mã Code / PIN Voucher</label>
+                            <input type="text" id="fCode" class="mono" placeholder="VD: SPVN-8842-K9LQ" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="fStatus">Trạng thái</label>
+                            <select id="fStatus">
+                                <option value="available">Chưa dùng (Sẵn sàng)</option>
+                                <option value="used">Đã sử dụng</option>
+                                <option value="pending">Đang chờ Microsoft gửi</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="fExpiresAt">Hạn sử dụng (Tùy chọn)</label>
+                            <input type="date" id="fExpiresAt" />
+                        </div>
+                        <div class="form-field">
+                            <label for="fColorTheme">Màu thẻ vé</label>
+                            <select id="fColorTheme">
+                                <option value="rose">Đỏ san hô (Shopee / Mua sắm)</option>
+                                <option value="emerald">Xanh ngọc (Grab / Ẩm thực)</option>
+                                <option value="violet">Tím (Roblox / Gaming)</option>
+                                <option value="blue">Xanh dương (Viễn thông / Microsoft)</option>
+                                <option value="amber">Vàng hổ phách (Giải trí / CGV)</option>
+                            </select>
+                        </div>
+                        <div class="form-field full">
+                            <label for="fNotes">Ghi chú</label>
+                            <textarea id="fNotes" placeholder="Ghi chú thêm về đơn đổi thưởng..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" id="btnCancelVoucher">Hủy</button>
+                        <button type="submit" class="btn btn-primary">Lưu vào Kho Voucher</button>
+                    </div>
+                </form>
             </div>
-            <p class="u430-live" role="status"></p>
-          </div>
-
-          <div class="search-input-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
-            </svg>
-            <input type="search" id="voucherSearchInput" class="search-input" placeholder="Tìm thương hiệu, mã code, ghi chú..." aria-label="Tìm kiếm voucher" />
-          </div>
         </div>
 
-        <div class="filter-pills" role="group" aria-label="Lọc trạng thái voucher">
-          <button type="button" class="filter-chip" data-status-filter="all" aria-pressed="true">Tất cả</button>
-          <button type="button" class="filter-chip" data-status-filter="available" aria-pressed="false">Chưa dùng</button>
-          <button type="button" class="filter-chip" data-status-filter="used" aria-pressed="false">Đã dùng</button>
-          <button type="button" class="filter-chip" data-status-filter="pending" aria-pressed="false">Đang chờ</button>
-        </div>
-      </div>
-
-      <div id="vouchersVaultContainer"></div>
-    </section>
-
-    <!-- TAB 4: LIVE BOT RUNNER & TELEMETRY CONSOLE -->
-    <section class="view-section" id="view-runner" role="tabpanel" hidden>
-      <div class="runner-dock ux">
-        <div>
-          <h2 class="section-title">Trung Tâm Điều Khiển &amp; Chạy Microsoft Rewards Script</h2>
-          <p class="section-desc">Khởi chạy tiến trình tự động cày điểm hoặc làm mới phiên đăng nhập và theo dõi trực tiếp qua luồng SSE</p>
-        </div>
-        <div class="runner-controls">
-          <select id="runAccountSelect" class="runner-select" aria-label="Chọn tài khoản chạy">
-            <option value="all">Tất cả tài khoản (Tuần tự)</option>
-          </select>
-          <select id="runModeSelect" class="runner-select" aria-label="Chọn chế độ chạy">
-            <option value="browser">Chế độ: Browser (GhostCursor)</option>
-            <option value="api">Chế độ: API (HTTP nhanh)</option>
-          </select>
-          <select id="runHeadlessSelect" class="runner-select" aria-label="Hiển thị trình duyệt">
-            <option value="false">Hiển thị cửa sổ Chromium</option>
-            <option value="true">Chạy ẩn (Headless)</option>
-          </select>
-
-          <!-- Lucian #438 Loading to Done Start Button -->
-          <button type="button" class="u438-b" id="btnStartBot" data-s="idle">
-            <span id="btnStartBotIcon" aria-hidden="true">&#9654;</span>
-            <span id="btnStartBotLabel">Bắt đầu chạy Script</span>
-          </button>
-
-          <button type="button" class="btn" id="btnRegenSessions" title="Chỉ đăng nhập lại để làm mới cookies vào sessions.db">
-            Làm mới Phiên
-          </button>
-          <button type="button" class="btn btn-danger-soft" id="btnStopBot" hidden>
-            &#9632; Dừng an toàn
-          </button>
-          <button type="button" class="btn btn-danger-soft" id="btnForceStopBot" hidden title="Buộc đóng tiến trình ngay lập tức">
-            Buộc dừng
-          </button>
-        </div>
-      </div>
-
-      <!-- Lucian #083 Queue Bar Turning Into Progress -->
-      <div class="ux u083 is-idle" id="runnerProgressCard">
-        <div class="u083-h">
-          <div class="u083-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-          </div>
-          <div>
-            <b id="u083Title">Hệ thống đang ở trạng thái chờ (Idle)</b>
-            <small id="u083Subtitle" class="mono">Chọn tài khoản và bấm "Bắt đầu chạy Script" để khởi chạy</small>
-          </div>
-          <span class="u083-pill" id="u083StatePill" role="status" aria-live="polite" style="--c:var(--ux-ink-3)">IDLE</span>
-        </div>
-        <div class="u083-trk" role="progressbar" aria-label="Tiến độ phiên chạy" aria-valuemin="0" aria-valuemax="100">
-          <span class="u083-seg a" aria-hidden="true"></span>
-          <span class="u083-seg b" aria-hidden="true"></span>
-          <span class="u083-fill" id="u083FillBar" aria-hidden="true"></span>
-        </div>
-        <div class="u083-meta">
-          <span id="u083MetaLeft">Chưa có tiến trình hoạt động</span>
-          <span id="u083MetaRight" class="mono">0%</span>
-        </div>
-      </div>
-
-      <div class="overview-grid">
-        <!-- Lucian #454 Agent Task Steps Pipeline -->
-        <div class="ux u454">
-          <div class="u454-c">
-            <div class="u454-head">
-              <div>
-                <b style="font-size:15px">Chuỗi Chặng Thực Thi (Task Pipeline)</b>
-                <small id="u454ActiveAccount" class="mono" style="display:block;font-size:12px;color:var(--ux-ink-3);margin-top:2px">Chờ khởi chạy tài khoản...</small>
-              </div>
-              <span class="badge mono" id="u454TimerBadge">00:00</span>
+        <!-- MODAL: EDIT ACCOUNT BALANCE & ALIAS -->
+        <div class="modal-backdrop" id="accountModal" data-lenis-prevent hidden>
+            <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+                <div class="modal-head">
+                    <h3 id="accountModalTitle">Cập nhật thông tin Tài khoản</h3>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        id="btnCloseAccountModal"
+                        aria-label="Đóng hộp thoại"
+                    >
+                        &times;
+                    </button>
+                </div>
+                <form id="accountForm">
+                    <input type="hidden" id="accFormEmail" />
+                    <div class="form-grid">
+                        <div class="form-field full">
+                            <label>Email tài khoản</label>
+                            <input type="text" id="accFormEmailDisplay" class="mono" disabled />
+                        </div>
+                        <div class="form-field">
+                            <label for="accFormAlias">Tên gợi nhớ (Alias)</label>
+                            <input type="text" id="accFormAlias" placeholder="VD: Acc chính cày điểm" />
+                        </div>
+                        <div class="form-field">
+                            <label for="accFormBalance">Điểm nhập tay (để trống để dùng số dư đồng bộ)</label>
+                            <input type="number" id="accFormBalance" min="0" step="1" placeholder="VD: 5240" />
+                        </div>
+                        <div class="form-field full">
+                            <label for="accFormTarget">Mục tiêu điểm đổi quà tiếp theo</label>
+                            <input type="number" id="accFormTarget" min="100" step="50" value="4650" />
+                        </div>
+                        <div class="form-field full">
+                            <label for="accFormNotes">Ghi chú tài khoản</label>
+                            <textarea
+                                id="accFormNotes"
+                                placeholder="VD: Đang tích điểm đổi thẻ Shopee 50K..."
+                            ></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" id="btnCancelAccount">Hủy</button>
+                        <button type="submit" class="btn btn-primary">Lưu cập nhật</button>
+                    </div>
+                </form>
             </div>
-            <div style="position:relative">
-              <i class="u454-tr" aria-hidden="true"><i id="u454TrackFill"></i></i>
-              <ol class="u454-l" id="u454StepList" aria-label="Các chặng thực thi bot">
-                <li class="u454-s" data-step="init" data-s="wait">
-                  <span class="u454-ic" aria-hidden="true"><i class="u454-d"></i><i class="u454-sp"></i><span class="u454-ck"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span></span>
-                  <span class="u454-t">1. Khởi tạo Context &amp; Xác thực Phiên</span>
-                  <span class="u454-m" id="stepMetaInit">Chờ</span>
-                </li>
-                <li class="u454-s" data-step="activities" data-s="wait">
-                  <span class="u454-ic" aria-hidden="true"><i class="u454-d"></i><i class="u454-sp"></i><span class="u454-ck"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span></span>
-                  <span class="u454-t">2. Daily Set, Khuyến mãi &amp; Punchcards</span>
-                  <span class="u454-m" id="stepMetaActivities">Chờ</span>
-                </li>
-                <li class="u454-s" data-step="app" data-s="wait">
-                  <span class="u454-ic" aria-hidden="true"><i class="u454-d"></i><i class="u454-sp"></i><span class="u454-ck"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span></span>
-                  <span class="u454-t">3. Mobile App (Daily Check-In &amp; Read to Earn)</span>
-                  <span class="u454-m" id="stepMetaApp">Chờ</span>
-                </li>
-                <li class="u454-s" data-step="search" data-s="wait">
-                  <span class="u454-ic" aria-hidden="true"><i class="u454-d"></i><i class="u454-sp"></i><span class="u454-ck"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span></span>
-                  <span class="u454-t">4. Tìm kiếm Bing (Desktop &amp; Mobile Search)</span>
-                  <span class="u454-m" id="stepMetaSearch">Chờ</span>
-                </li>
-                <li class="u454-s" data-step="finish" data-s="wait">
-                  <span class="u454-ic" aria-hidden="true"><i class="u454-d"></i><i class="u454-sp"></i><span class="u454-ck"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span></span>
-                  <span class="u454-t">5. Kiểm tra Streak Protection &amp; Đối soát điểm</span>
-                  <span class="u454-m" id="stepMetaFinish">Chờ</span>
-                </li>
-              </ol>
+        </div>
+
+        <!-- Lucian #070 Stacking Toasts Viewport -->
+        <div class="ux u070-viewport">
+            <div class="u070-zone" id="toastZone" role="region" aria-label="Thông báo hệ thống" tabindex="-1">
+                <div class="u070-live" id="toastLive" aria-live="polite"></div>
             </div>
-          </div>
         </div>
 
-        <!-- Lucian #098 Live Points Telemetry -->
-        <div class="ux u098">
-          <div class="u098-h">
-            <span class="u098-live" aria-hidden="true"></span>
-            <span>Điểm Thu Thập Trực Tiếp Trong Phiên Chạy</span>
-          </div>
-          <div class="u098-num">
-            <span id="liveCurrentBalance" class="mono">4.802</span>
-            <span style="font-size:16px;font-weight:700;color:var(--ux-ink-3)">pts</span>
-            <span class="u098-gained mono" id="livePointsGained">+0 pts phiên này</span>
-          </div>
-          <div class="u098-sources">
-            <div class="u098-src-box">
-              <small>Tìm kiếm Desktop</small>
-              <b id="liveSrcDesktop">+0 pts</b>
-            </div>
-            <div class="u098-src-box">
-              <small>Tìm kiếm Mobile</small>
-              <b id="liveSrcMobile">+0 pts</b>
-            </div>
-            <div class="u098-src-box">
-              <small>Nhiệm vụ &amp; App</small>
-              <b id="liveSrcActivities">+0 pts</b>
-            </div>
-          </div>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--ux-line);display:flex;justify-content:space-between;font-size:12px;color:var(--ux-ink-3)">
-            <span id="liveLastExitText">Lần chạy gần nhất: Chưa có trong phiên này</span>
-            <span id="livePidText" class="mono">PID: —</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Lucian #166 Streaming Terminal Log Console -->
-      <div class="ux u166">
-        <div class="u166-head">
-          <div>
-            <b style="font-size:15px">Terminal Log Thời Gian Thực (SSE Stream)</b>
-            <small id="u166LogCount" class="mono" style="margin-left:8px;color:var(--ux-ink-3)">0 dòng log</small>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-sm" id="btnFilterWarnError" aria-pressed="false">Chỉ hiện Cảnh báo &amp; Lỗi</button>
-            <button type="button" class="btn btn-sm" id="btnToggleAutoScroll" aria-pressed="true">Tự động cuộn: BẬT</button>
-            <button type="button" class="btn btn-sm btn-ghost" id="btnClearTerminal">Xóa màn hình</button>
-          </div>
-        </div>
-        <div class="u166-terminal" id="liveTerminalBox" role="log" aria-label="Nhật ký chạy bot trực tiếp" data-lenis-prevent></div>
-      </div>
-    </section>
-
-    <!-- TAB 5: ANALYTICS & BOT CONFIG -->
-    <section class="view-section" id="view-analytics" role="tabpanel" hidden>
-      <div class="overview-grid">
-        <div class="glass-card">
-          <h3 class="section-title" style="margin-bottom:6px">Phân bổ Voucher theo Tài khoản &amp; Thương hiệu</h3>
-          <p class="section-desc" style="margin-bottom:18px">Tỷ trọng điểm đã đổi và giá trị thực nhận trên từng tài khoản</p>
-          <div id="analyticsBreakdown" style="display:flex;flex-direction:column;gap:14px"></div>
-        </div>
-
-        <div class="glass-card">
-          <h3 class="section-title" style="margin-bottom:6px">Cấu hình Automation hiện hành</h3>
-          <p class="section-desc" style="margin-bottom:14px">Đọc trực tiếp từ <code class="mono">config.json</code> trong dự án</p>
-          <div id="botConfigSummary"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- MODAL: ADD / EDIT VOUCHER -->
-  <div class="modal-backdrop" id="voucherModal" data-lenis-prevent hidden>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="voucherModalTitle">
-      <div class="modal-head">
-        <h3 id="voucherModalTitle">Ghi nhận Voucher quy đổi mới</h3>
-        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseVoucherModal" aria-label="Đóng hộp thoại">&times;</button>
-      </div>
-
-      <div style="margin-bottom:8px;font-size:12px;font-weight:700;color:var(--fg-muted)">Chọn nhanh mốc đổi phổ biến (Microsoft Rewards VN):</div>
-      <div class="preset-grid" id="voucherPresets">
-        <button type="button" class="preset-btn" data-brand="Jollibee" data-title="Jollibee Thẻ quà tặng Việt Nam 100,000₫" data-label="100.000₫" data-vnd="100000" data-pts="5260" data-theme="rose">Jollibee 100K (5.260 pts)</button>
-        <button type="button" class="preset-btn" data-brand="Shopee" data-title="Shopee Gift Voucher 50.000₫" data-label="50.000₫" data-vnd="50000" data-pts="4650" data-theme="rose">Shopee 50K (4.650 pts)</button>
-        <button type="button" class="preset-btn" data-brand="Grab" data-title="GrabGifts 50.000₫" data-label="50.000₫" data-vnd="50000" data-pts="4650" data-theme="emerald">Grab 50K (4.650 pts)</button>
-        <button type="button" class="preset-btn" data-brand="Roblox" data-title="Roblox Digital Card — 100 Robux" data-label="100 Robux" data-vnd="35000" data-pts="1500" data-theme="violet">100 Robux (1.500 pts)</button>
-        <button type="button" class="preset-btn" data-brand="Roblox" data-title="Roblox Digital Card — 400 Robux" data-label="400 Robux" data-vnd="140000" data-pts="6000" data-theme="violet">400 Robux (6.000 pts)</button>
-        <button type="button" class="preset-btn" data-brand="Viettel" data-title="Thẻ nạp điện thoại 50.000₫" data-label="50.000₫" data-vnd="50000" data-pts="4650" data-theme="blue">Thẻ ĐT 50K (4.650 pts)</button>
-        <button type="button" class="preset-btn" data-brand="CGV" data-title="CGV Vé xem phim / Gift 100.000₫" data-label="100.000₫" data-vnd="100000" data-pts="9300" data-theme="amber">CGV 100K (9.300 pts)</button>
-      </div>
-
-      <form id="voucherForm">
-        <div class="form-grid">
-          <div class="form-field full">
-            <label for="fAccountEmail">Tài khoản quy đổi</label>
-            <select id="fAccountEmail" required></select>
-          </div>
-          <div class="form-field">
-            <label for="fBrand">Thương hiệu / Loại</label>
-            <input type="text" id="fBrand" placeholder="VD: Shopee, Grab, Roblox..." required />
-          </div>
-          <div class="form-field">
-            <label for="fValueLabel">Mệnh giá hiển thị</label>
-            <input type="text" id="fValueLabel" placeholder="VD: 50.000₫ hoặc 100 Robux" required />
-          </div>
-          <div class="form-field full">
-            <label for="fTitle">Tên chi tiết Voucher</label>
-            <input type="text" id="fTitle" placeholder="VD: Shopee Gift Voucher 50.000₫" required />
-          </div>
-          <div class="form-field">
-            <label for="fPointsSpent">Số điểm Rewards đã dùng</label>
-            <input type="number" id="fPointsSpent" min="0" step="10" value="4650" required />
-          </div>
-          <div class="form-field">
-            <label for="fAmountVnd">Giá trị quy đổi (VNĐ)</label>
-            <input type="number" id="fAmountVnd" min="0" step="1000" value="50000" required />
-          </div>
-          <div class="form-field">
-            <label for="fCode">Mã Code / PIN Voucher</label>
-            <input type="text" id="fCode" class="mono" placeholder="VD: SPVN-8842-K9LQ" required />
-          </div>
-          <div class="form-field">
-            <label for="fStatus">Trạng thái</label>
-            <select id="fStatus">
-              <option value="available">Chưa dùng (Sẵn sàng)</option>
-              <option value="used">Đã sử dụng</option>
-              <option value="pending">Đang chờ Microsoft gửi</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="fExpiresAt">Hạn sử dụng (Tùy chọn)</label>
-            <input type="date" id="fExpiresAt" />
-          </div>
-          <div class="form-field">
-            <label for="fColorTheme">Màu thẻ vé</label>
-            <select id="fColorTheme">
-              <option value="rose">Đỏ san hô (Shopee / Mua sắm)</option>
-              <option value="emerald">Xanh ngọc (Grab / Ẩm thực)</option>
-              <option value="violet">Tím (Roblox / Gaming)</option>
-              <option value="blue">Xanh dương (Viễn thông / Microsoft)</option>
-              <option value="amber">Vàng hổ phách (Giải trí / CGV)</option>
-            </select>
-          </div>
-          <div class="form-field full">
-            <label for="fNotes">Ghi chú</label>
-            <textarea id="fNotes" placeholder="Ghi chú thêm về đơn đổi thưởng..."></textarea>
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn" id="btnCancelVoucher">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu vào Kho Voucher</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: EDIT ACCOUNT BALANCE & ALIAS -->
-  <div class="modal-backdrop" id="accountModal" data-lenis-prevent hidden>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
-      <div class="modal-head">
-        <h3 id="accountModalTitle">Cập nhật thông tin Tài khoản</h3>
-        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseAccountModal" aria-label="Đóng hộp thoại">&times;</button>
-      </div>
-      <form id="accountForm">
-        <input type="hidden" id="accFormEmail" />
-        <div class="form-grid">
-          <div class="form-field full">
-            <label>Email tài khoản</label>
-            <input type="text" id="accFormEmailDisplay" class="mono" disabled />
-          </div>
-          <div class="form-field">
-            <label for="accFormAlias">Tên gợi nhớ (Alias)</label>
-            <input type="text" id="accFormAlias" placeholder="VD: Acc chính cày điểm" />
-          </div>
-          <div class="form-field">
-            <label for="accFormBalance">Số điểm hiện có (Points)</label>
-            <input type="number" id="accFormBalance" min="0" step="1" placeholder="VD: 5240" />
-          </div>
-          <div class="form-field full">
-            <label for="accFormTarget">Mục tiêu điểm đổi quà tiếp theo</label>
-            <input type="number" id="accFormTarget" min="100" step="50" value="4650" />
-          </div>
-          <div class="form-field full">
-            <label for="accFormNotes">Ghi chú tài khoản</label>
-            <textarea id="accFormNotes" placeholder="VD: Đang tích điểm đổi thẻ Shopee 50K..."></textarea>
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn" id="btnCancelAccount">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu cập nhật</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Lucian #070 Stacking Toasts Viewport -->
-  <div class="ux u070-viewport">
-    <div class="u070-zone" id="toastZone" role="region" aria-label="Thông báo hệ thống" tabindex="-1">
-      <div class="u070-live" id="toastLive" aria-live="polite"></div>
-    </div>
-  </div>
-
-  <script type="module" src="./app.js"></script>
-</body>
+        <dialog id="adminLogin" class="admin-dialog" aria-labelledby="loginTitle">
+            <form id="loginForm">
+                <h2 id="loginTitle">Đăng nhập Admin</h2>
+                <p>Dùng ADMIN_TOKEN hoặc mã cục bộ trong <code>config/admin-token</code> trên máy chủ.</p>
+                <label for="accessToken">Mã đăng nhập</label>
+                <input id="accessToken" type="password" required autocomplete="current-password" />
+                <p id="loginError" role="alert"></p>
+                <button class="btn btn-primary" type="submit">Đăng nhập</button>
+            </form>
+        </dialog>
+        <dialog id="voucherDetail" class="admin-dialog" aria-labelledby="voucherDetailTitle">
+            <h2 id="voucherDetailTitle">Thông tin đổi quà</h2>
+            <div id="voucherSecret"></div>
+            <form method="dialog"><button class="btn btn-ghost" autofocus>Đóng và ẩn mã</button></form>
+        </dialog>
+        <script type="module" src="./app.js"></script>
+    </body>
 </html>

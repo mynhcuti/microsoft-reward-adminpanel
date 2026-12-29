@@ -1,6 +1,13 @@
 import crypto from 'node:crypto'
 import { sendJson } from './http.js'
 
+export function matchesToken(a, b) {
+    const bufA = Buffer.from(String(a))
+    const bufB = Buffer.from(String(b))
+    if (bufA.length !== bufB.length) return false
+    return crypto.timingSafeEqual(bufA, bufB)
+}
+
 export function createAccessControl({ token, corsOrigin }) {
     function applyCors(res) {
         res.setHeader('Access-Control-Allow-Origin', corsOrigin)
@@ -24,18 +31,11 @@ export function createAccessControl({ token, corsOrigin }) {
         return null
     }
 
-    function safeEqual(a, b) {
-        const bufA = Buffer.from(String(a))
-        const bufB = Buffer.from(String(b))
-        if (bufA.length !== bufB.length) return false
-        return crypto.timingSafeEqual(bufA, bufB)
-    }
-
     function isAuthorized(req, url) {
         if (!token) return true
         const provided = tokenFromReq(req, url)
         if (!provided) return false
-        return safeEqual(provided, token)
+        return matchesToken(provided, token)
     }
 
     return (req, res, url) => {

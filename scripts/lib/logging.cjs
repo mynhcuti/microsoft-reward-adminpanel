@@ -53,7 +53,7 @@ function sanitizeLogMessage(message) {
         .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [redacted]')
         .replace(/(\b(?:Cookie|Set-Cookie)\s*:\s*)[^\r\n|]*/gi, '$1[redacted]')
         .replace(
-            /(["']?\b(?:ACCOUNT_\d+_)?(?:access_?token|refresh_?token|id_?token|api_?token|api_?key|botToken|token|totp_?secret|proxy_password|password|client_?secret|authorization|cookie|set-cookie)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^"'\s&,;]+)/gi,
+            /(["']?\b(?:ACCOUNT_\d+_)?(?:admin_?token|pin|redeem_?url|voucher_?code|gift_?code|access_?token|refresh_?token|id_?token|api_?token|api_?key|botToken|token|totp_?secret|proxy_password|password|client_?secret|authorization|cookie|set-cookie)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^"'\s&,;]+)/gi,
             '$1[redacted]'
         )
         .replace(/([?&](?:token|key|code|sig|signature)=)[^\s&#]*/gi, '$1[redacted]')
@@ -82,7 +82,16 @@ function sanitizeLogData(value) {
     if (typeof value === 'string') return sanitizeLogMessage(value)
     if (Array.isArray(value)) return value.map(sanitizeLogData)
     if (!value || typeof value !== 'object') return value
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeLogData(item)]))
+    return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+            key,
+            /^(?:pin|credentials|redeem_?url|voucher_?code|gift_?code|password|authorization|cookie|token|admin_token|api_token)$/i.test(
+                key
+            )
+                ? '[redacted]'
+                : sanitizeLogData(item)
+        ])
+    )
 }
 
 function exitWithUsage(message, printHelp, log) {

@@ -13,10 +13,16 @@ export async function sendNotifications(
     color?: LogColor
 ): Promise<void> {
     const requests: Promise<void>[] = []
-    if (config.discord?.enabled && config.discord.url)
+    if (config.discord?.enabled && (config.discord.events?.includes('logs') ?? true) && config.discord.url)
         requests.push(sendDiscord(config.discord.url, content, level, color))
-    if (config.ntfy?.enabled && config.ntfy.url) requests.push(sendNtfy(config.ntfy, content, level))
-    if (config.telegram?.enabled && config.telegram.botToken && config.telegram.chatId)
+    if (config.ntfy?.enabled && (config.ntfy.events?.includes('logs') ?? true) && config.ntfy.url)
+        requests.push(sendNtfy(config.ntfy, content, level))
+    if (
+        config.telegram?.enabled &&
+        (config.telegram.events?.includes('logs') ?? true) &&
+        config.telegram.botToken &&
+        config.telegram.chatId
+    )
         requests.push(sendTelegram(config.telegram, content, level))
     for (const result of await Promise.allSettled(requests))
         if (result.status === 'rejected') logSystemMessage('warn', 'NOTIFICATIONS', 'Could not queue notification.')

@@ -1,3 +1,4 @@
+import { acquireRun } from '../../scripts/lib/exclusive.cjs'
 import { loadRunHistory, saveRunHistory } from './history.js'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
@@ -136,6 +137,10 @@ export class ProcessManager extends EventEmitter {
         const env = this._resolveEnv(overrides.env)
         const command = sessionJob?.command ?? this.command
 
+        this.releaseRun = acquireRun(this.cwd, env.REWARDS_RUN_ID)
+        this.history = loadRunHistory(this.historyPath, this.historySize, message =>
+            this._controllerLog('warn', message)
+        )
         this.runId = env.REWARDS_RUN_ID
         this.state = 'starting'
         this.runState = createRunState(this.runId)
@@ -675,6 +680,8 @@ export class ProcessManager extends EventEmitter {
         } catch {
             this._controllerLog('warn', 'Could not persist run history.')
         }
+        this.releaseRun?.()
+        this.releaseRun = undefined
         this._emitStatus('exit')
         this.emit('exit', { ...this.lastExit })
     }

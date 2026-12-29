@@ -42,7 +42,12 @@ export function createRunRoutes({ pm, allowEnvOverrides, shutdown }) {
                     ...info
                 })
             } catch (err) {
-                if (err.code === 'ALREADY_RUNNING') return sendJson(res, 409, { error: err.message, code: err.code })
+                if (err.code === 'ALREADY_RUNNING')
+                    return sendJson(res, 409, {
+                        error: err.message,
+                        code: err.code,
+                        runId: err.runId ?? pm.getStatus().runId
+                    })
                 if (err.code === 'SHUTTING_DOWN') return sendJson(res, 503, { error: err.message, code: err.code })
                 if (err.code === 'BAD_REQUEST') return sendJson(res, 400, { error: err.message, code: err.code })
                 return sendJson(res, 500, { error: err.message })

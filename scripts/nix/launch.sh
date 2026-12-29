@@ -4,14 +4,14 @@ set -euo pipefail
 command="${1:-start}"
 [ "$#" -eq 0 ] || shift
 case "$command" in
-    start|api|manual-login) ;;
+    start|api|admin|admin:api|manual-login) ;;
     -h|--help)
-        echo 'Usage: bash scripts/nix/run.sh [start|api|manual-login] [arguments...]'
+        echo 'Usage: bash scripts/nix/run.sh [start|api|admin|admin:api|manual-login] [arguments...]'
         echo 'start runs the bot; api starts the Control API. CONFIG_REWARDS_MODE selects api or browser tasks.'
         exit 0
         ;;
     *)
-        echo "Unknown command: $command. Use start, api or manual-login." >&2
+        echo "Unknown command: $command. Use start, api, admin, admin:api or manual-login." >&2
         exit 2
         ;;
 esac
@@ -29,6 +29,8 @@ npm run build
 
 case "$command" in
     start) exec node dist/index.js "$@" ;;
+    admin) exec node scripts/main/adminServer.js "$@" ;;
+    admin:api) exec node scripts/main/combined.js "$@" ;;
     api) exec node dist/control-api/server.js "$@" ;;
     manual-login) exec node scripts/main/manualLogin.js "$@" ;;
 esac

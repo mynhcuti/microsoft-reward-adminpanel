@@ -15,8 +15,8 @@
 2. Extract the source ZIP, or clone the project:
 
 ```bash
-git clone --branch v5 https://github.com/TheNetsky/Microsoft-Rewards-Script.git
-cd Microsoft-Rewards-Script
+git clone https://github.com/mimictevcl/microsoft-reward-autofarm.git
+cd microsoft-reward-autofarm
 ```
 
 3. Copy `env.example` to `.env` and enter your accounts.
@@ -37,7 +37,7 @@ npm start
 ```
 
 - Config sync creates a missing config or adds missing defaults; existing values stay in place.
-- You may rename `config.example.json` to `config.json` for manual setup. It is only a template and can be absent.
+- Use `npm run setup:config` after the build. See [Admin setup](admin-operations.md).
 - Linux dependency install: `npx patchright install --with-deps chromium`.
 - A visible browser needs a graphical desktop. Linux without a display runs headlessly.
 

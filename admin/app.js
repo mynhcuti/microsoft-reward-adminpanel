@@ -1,3 +1,9 @@
+import { state } from './state.js'
+import { esc, formatNumber, formatVnd } from './format.js'
+import { apiRequest, revealVoucher } from './client.js'
+import { createRunner } from './runner.js'
+import { AVATAR_COLORS, createAccountCardHtml } from './accounts.js'
+import { createVoucherTicketElement, renderVoucherVault } from './vouchers.js'
 /* Lucian UX/UI Prompt #426 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#426 */
 /* Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416 */
 /* Lucian UX/UI Prompt #298 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#298 */
@@ -10,18 +16,6 @@
 /* Lucian UX/UI Prompt #438 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#438 */
 /* Lucian UX/UI Prompt #098 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#098 */
 /* Lucian UX/UI Prompt #166 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#166 */
-
-const AVATAR_COLORS = ['#7C6CF2', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#6366F1']
-
-const state = {
-    dashboard: null,
-    activeTab: 'overview',
-    selectedAccountFilter: 'all',
-    statusFilter: 'all',
-    searchQuery: '',
-    voucherViewMode: 'tickets', // 'tickets' | 'table'
-    revealedVoucherIds: new Set()
-}
 
 /* ── 0. Lenis Smooth Scroll Engine (Official window.Lenis + Built-in Local Fallback) ── */
 class BuiltinLenis {
@@ -169,45 +163,6 @@ const lenisController = (() => {
     }
 })()
 
-function esc(value) {
-    return String(value ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])
-}
-
-function formatVnd(amount) {
-    const n = Number(amount) || 0
-    return `${n.toLocaleString('vi-VN')}₫`
-}
-
-function formatNumber(n) {
-    return (Number(n) || 0).toLocaleString('vi-VN')
-}
-
-function formatRelativeTime(iso) {
-    if (!iso) return 'Chưa ghi nhận'
-    const diffMs = Date.now() - new Date(iso).getTime()
-    if (!Number.isFinite(diffMs)) return 'Không rõ'
-    const mins = Math.floor(diffMs / 60000)
-    if (mins < 1) return 'Vừa xong'
-    if (mins < 60) return `${mins} phút trước`
-    const hours = Math.floor(mins / 60)
-    if (hours < 24) return `${hours} giờ trước`
-    const days = Math.floor(hours / 24)
-    return `${days} ngày trước`
-}
-
-function formatDaysRemaining(expiresAt, status) {
-    if (status === 'used') return 'Đã dùng'
-    if (status === 'pending') return 'Đang xử lý'
-    if (!expiresAt) return 'Vô thời hạn'
-    const diff = new Date(expiresAt).getTime() - Date.now()
-    if (!Number.isFinite(diff)) return 'Còn hạn'
-    const days = Math.ceil(diff / 86_400_000)
-    if (days < 0) return 'Hết hạn'
-    if (days === 0) return 'Hôm nay'
-    return `Còn ${days} ngày`
-}
-
-/* ── 1. Lucian #070 Stacking Toasts Controller ── */
 const toastController = (() => {
     const zone = document.getElementById('toastZone')
     const live = document.getElementById('toastLive')
@@ -581,9 +536,40 @@ const chartController = (() => {
     })
 
     let datasets = [
-        { t: '7 ngày gần nhất', p: 'tổng kỳ này', l: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], f: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Hôm nay'], v: [0, 0, 0, 0, 0, 0, 0] },
-        { t: '4 tuần gần nhất', p: 'theo tuần', l: ['T1', 'T2', 'T3', 'T4'], f: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần này'], v: [0, 0, 0, 0] },
-        { t: '12 tháng', p: 'trong năm', l: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], f: ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'], v: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+        {
+            t: '7 ngày gần nhất',
+            p: 'tổng kỳ này',
+            l: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+            f: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Hôm nay'],
+            v: [0, 0, 0, 0, 0, 0, 0]
+        },
+        {
+            t: '4 tuần gần nhất',
+            p: 'theo tuần',
+            l: ['T1', 'T2', 'T3', 'T4'],
+            f: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần này'],
+            v: [0, 0, 0, 0]
+        },
+        {
+            t: '12 tháng',
+            p: 'trong năm',
+            l: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
+            f: [
+                'Tháng 1',
+                'Tháng 2',
+                'Tháng 3',
+                'Tháng 4',
+                'Tháng 5',
+                'Tháng 6',
+                'Tháng 7',
+                'Tháng 8',
+                'Tháng 9',
+                'Tháng 10',
+                'Tháng 11',
+                'Tháng 12'
+            ],
+            v: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
     ]
 
     let set = 0
@@ -785,9 +771,7 @@ const chartController = (() => {
         for (let i = 6; i >= 0; i--) {
             const d = new Date(now.getTime() - i * dayMs)
             dayLabels.push(i === 0 ? 'Nay' : dowNames[d.getDay()])
-            dayFull.push(
-                d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })
-            )
+            dayFull.push(d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' }))
         }
 
         const weekVals = [0, 0, 0, 0]
@@ -811,12 +795,31 @@ const chartController = (() => {
 
         datasets = [
             { t: '7 ngày gần nhất', p: 'tổng 7 ngày', l: dayLabels, f: dayFull, v: dayVals },
-            { t: '4 tuần gần nhất', p: 'tổng 4 tuần', l: ['T-3', 'T-2', 'T-1', 'Tuần này'], f: ['3 tuần trước', '2 tuần trước', 'Tuần trước', 'Tuần này'], v: weekVals },
+            {
+                t: '4 tuần gần nhất',
+                p: 'tổng 4 tuần',
+                l: ['T-3', 'T-2', 'T-1', 'Tuần này'],
+                f: ['3 tuần trước', '2 tuần trước', 'Tuần trước', 'Tuần này'],
+                v: weekVals
+            },
             {
                 t: `Năm ${now.getFullYear()}`,
                 p: 'cả năm',
                 l: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
-                f: ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'],
+                f: [
+                    'Tháng 1',
+                    'Tháng 2',
+                    'Tháng 3',
+                    'Tháng 4',
+                    'Tháng 5',
+                    'Tháng 6',
+                    'Tháng 7',
+                    'Tháng 8',
+                    'Tháng 9',
+                    'Tháng 10',
+                    'Tháng 11',
+                    'Tháng 12'
+                ],
                 v: monthVals
             }
         ]
@@ -847,7 +850,7 @@ const accountFilterPicker = (() => {
         if (item.avatarUrl) {
             return `<span class="u430-av" style="--c:${item.color}" aria-hidden="true"><img src="${esc(item.avatarUrl)}" alt="" loading="lazy" /></span>`
         }
-        const ch = item.key === 'all' ? '★' : (item.initials || item.label.charAt(0).toUpperCase())
+        const ch = item.key === 'all' ? '★' : item.initials || item.label.charAt(0).toUpperCase()
         return `<span class="u430-av" style="--c:${item.color}" aria-hidden="true">${esc(ch)}</span>`
     }
 
@@ -910,7 +913,7 @@ const accountFilterPicker = (() => {
             o.setAttribute('aria-selected', String(Number(o.dataset.k) === k))
         })
         live.textContent = `Đã chọn: ${items[k]?.label ?? ''}`
-        renderVoucherVault()
+        renderVoucherVault(openVoucherModal)
         setTimeout(() => {
             setOpen(false, focus)
             updateTrigger(true)
@@ -992,322 +995,7 @@ const accountFilterPicker = (() => {
 })()
 
 /* ── 7. Render Account Cards ── */
-function createAccountCardHtml(acc, idx) {
-    const color = AVATAR_COLORS[idx % AVATAR_COLORS.length]
-    const initial = acc.initials || acc.email.charAt(0).toUpperCase()
-    const avatarInner = acc.avatarUrl
-        ? `<img src="${esc(acc.avatarUrl)}" alt="${esc(acc.alias)}" loading="lazy" onerror="this.remove()" /><span>${esc(initial)}</span>`
-        : `<span>${esc(initial)}</span>`
-    const dSess = acc.sessions.desktop
-    const mSess = acc.sessions.mobile
-    const pct = Math.min(100, Math.round((acc.points.balance / Math.max(1, acc.targetPoints)) * 100))
-    const c = acc.points.counters
-    const pcCounter = c?.pcSearch ? `${c.pcSearch.progress}/${c.pcSearch.max}` : '—'
-    const mobCounter = c?.mobileSearch ? `${c.mobileSearch.progress}/${c.mobileSearch.max}` : '—'
-    const dailyCounter = c?.dailyPoint ? `${c.dailyPoint.progress} pts` : '—'
-
-    return `
-    <article class="account-card">
-      <div class="acc-top">
-        <div class="acc-identity">
-          <div class="acc-avatar" style="background:${color}" aria-hidden="true">${avatarInner}</div>
-          <div class="acc-meta">
-            <div class="acc-alias-row">
-              <span class="acc-alias">${esc(acc.alias)}</span>
-              <span class="badge">Slot #${acc.index}</span>
-              ${acc.resolvedRegion ? `<span class="badge badge-region">${esc(acc.resolvedRegion)}</span>` : ''}
-              ${acc.points.level ? `<span class="badge badge-ok">Level ${acc.points.level}</span>` : ''}
-              ${acc.points.streakDays !== null ? `<span class="badge badge-warn">Streak: ${acc.points.streakDays} ngày</span>` : ''}
-            </div>
-            <div class="acc-email mono" title="${esc(acc.email)}">${esc(acc.email)}</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:4px">
-          <button type="button" class="btn btn-sm btn-ghost" data-sync-account="${esc(acc.email)}" title="Thu thập điểm từ Microsoft Rewards">
-            Đồng bộ
-          </button>
-          <button type="button" class="btn btn-sm btn-ghost" data-edit-account="${esc(acc.email)}" title="Sửa số dư điểm & ghi chú">
-            Sửa
-          </button>
-        </div>
-      </div>
-
-      <div class="session-grid">
-        <div class="session-box">
-          <div class="session-box-head">
-            <span class="session-platform">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-              Desktop · PC Search: <b class="mono">${esc(pcCounter)}</b>
-            </span>
-            <span style="color:${dSess?.hasStorageState ? 'var(--status-ok)' : 'var(--status-warn)'}">
-              ${dSess?.hasStorageState ? `${dSess.cookieCount} cookies` : 'Chưa lưu'}
-            </span>
-          </div>
-          <div class="session-detail">${dSess?.updatedAt ? `Phiên cập nhật ${formatRelativeTime(dSess.updatedAt)}` : 'Chưa đăng nhập'}</div>
-        </div>
-
-        <div class="session-box">
-          <div class="session-box-head">
-            <span class="session-platform">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
-              Mobile · Search: <b class="mono">${esc(mobCounter)}</b>
-            </span>
-            <span style="color:${mSess?.hasStorageState ? 'var(--status-ok)' : 'var(--status-warn)'}">
-              ${mSess?.hasStorageState ? `${mSess.cookieCount} cookies` : 'Chưa lưu'}
-            </span>
-          </div>
-          <div class="session-detail">${mSess?.updatedAt ? `Phiên cập nhật ${formatRelativeTime(mSess.updatedAt)}` : 'Chưa đăng nhập'}</div>
-        </div>
-      </div>
-
-      <div class="goal-box">
-        <div class="goal-row">
-          <div>
-            <span class="goal-pts mono">${formatNumber(acc.points.balance)}</span>
-            <span class="goal-target"> / ${formatNumber(acc.targetPoints)} pts · ${esc(acc.goalTitle || 'mục tiêu đổi quà')}</span>
-          </div>
-          <span class="mono" style="font-size:12px;font-weight:700;color:var(--brand-primary)">${pct}%</span>
-        </div>
-        <div class="goal-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-          <div class="goal-fill" style="width:${pct}%"></div>
-        </div>
-        <div style="margin-top:8px;display:flex;justify-content:space-between;font-size:11.5px;color:var(--fg-muted);flex-wrap:wrap;gap:6px">
-          <span>Tổng tích lũy: <b class="mono" style="color:var(--fg-primary)">${formatNumber(acc.points.lifetimeEarn)} pts</b></span>
-          <span>Điểm hôm nay: <b class="mono" style="color:var(--status-ok)">${esc(dailyCounter)}</b></span>
-          ${acc.points.syncedAt ? `<span>Đồng bộ: ${formatRelativeTime(acc.points.syncedAt)}</span>` : ''}
-        </div>
-        ${acc.notes ? `<div style="margin-top:6px;font-size:11.5px;color:var(--fg-muted)">${esc(acc.notes)}</div>` : ''}
-      </div>
-
-      <div class="acc-stats-strip">
-        <div class="acc-stat-item">
-          <small>Voucher đã đổi</small>
-          <b class="mono">${acc.vouchersSummary.total} (${acc.vouchersSummary.available} sẵn dùng)</b>
-        </div>
-        <div class="acc-stat-item">
-          <small>Điểm đã quy đổi</small>
-          <b class="mono">${formatNumber(acc.points.lifetimeRedeemed || acc.vouchersSummary.pointsSpent)} pts</b>
-        </div>
-        <div class="acc-stat-item">
-          <small>Tổng mệnh giá</small>
-          <b class="mono" style="color:var(--status-ok)">${formatVnd(acc.vouchersSummary.valueVnd)}</b>
-        </div>
-      </div>
-
-      <div class="acc-footer">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <span class="badge">${acc.sessions.bothReady ? '2/2 Phiên Active' : 'Thiếu phiên'}</span>
-          <span class="badge">${acc.points.syncSource ? `Nguồn: ${esc(acc.points.syncSource)}` : 'Chưa đồng bộ live'}</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" data-run-account="${acc.index}" title="Chạy cày điểm riêng tài khoản này">&#9654; Chạy bot</button>
-          <button type="button" class="btn btn-sm" data-regen-account="${acc.index}" title="Làm mới phiên đăng nhập Desktop & Mobile">&#8635; Phiên</button>
-          <button type="button" class="btn btn-sm btn-primary" data-redeem-for="${esc(acc.email)}">+ Voucher</button>
-        </div>
-      </div>
-    </article>`
-}
-
 /* ── 8. Render Lucian #298 Tear-off Discount Coupon Cards ── */
-function createVoucherTicketElement(voucher) {
-    const isRevealed = state.revealedVoucherIds.has(voucher.id)
-    const isUsed = voucher.status === 'used'
-    const card = document.createElement('article')
-    card.className = `ux u298${isRevealed ? ' is-got' : ''}${isUsed ? ' is-used-voucher' : ''}`
-    card.setAttribute('data-theme-color', voucher.colorTheme || 'rose')
-
-    const statusBadge =
-        voucher.status === 'available'
-            ? 'Sẵn sàng dùng'
-            : voucher.status === 'used'
-              ? 'Đã sử dụng'
-              : 'Đang chờ xử lý'
-
-    const primaryCred = Array.isArray(voucher.credentials) && voucher.credentials.length ? voucher.credentials[0] : null
-    const credLabel = primaryCred?.label || (voucher.redeemUrl ? 'URL quy đổi quà tặng' : 'Mã PIN / Voucher Code')
-    const displayCode = voucher.code || voucher.redeemUrl || '—'
-    const isUrlCode = /^https?:\/\//i.test(displayCode)
-    const redeemHref = voucher.redeemUrl || (isUrlCode ? displayCode : null)
-    const shortDisplayCode = isUrlCode
-        ? displayCode.replace(/^https?:\/\//i, '')
-        : displayCode
-
-    card.innerHTML = `
-      <div class="u298-head">
-        <span class="u298-acc-tag mono" title="${esc(voucher.accountEmail)}">${esc(voucher.accountEmail)}</span>
-        <span class="u298-tm"><b>${esc(formatDaysRemaining(voucher.expiresAt, voucher.status))}</b></span>
-      </div>
-      <div class="u298-tk">
-        <div class="u298-mn">
-          <div class="u298-brand-row">
-            ${voucher.imageUrl ? `<img class="u298-thumb" src="${esc(voucher.imageUrl)}" alt="${esc(voucher.brand)}" loading="lazy" onerror="this.remove()" />` : ''}
-            <div style="min-width:0">
-              <small>${esc(voucher.brand)} · ${formatNumber(voucher.pointsSpent)} pts${voucher.provider ? ` · ${esc(voucher.provider)}` : ''}</small>
-              <b>${esc(voucher.valueLabel)}</b>
-            </div>
-          </div>
-          <p title="${esc(voucher.title)}">${esc(voucher.title)}</p>
-          <div class="u298-cd" aria-hidden="${!isRevealed}">
-            <small>${esc(voucher.brand)} · ${esc(credLabel)}</small>
-            <div class="u298-cr">
-              <code title="${esc(displayCode)}">${esc(shortDisplayCode)}</code>
-              ${redeemHref ? `<a class="u298-open" href="${esc(redeemHref)}" target="_blank" rel="noopener noreferrer" ${isRevealed ? '' : 'tabindex="-1"'}>Mở quà &#8599;</a>` : ''}
-              <button type="button" class="u298-cp" aria-label="Sao chép mã voucher" ${isRevealed ? '' : 'tabindex="-1"'}>
-                <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 8V2.8C2 2.4 2.4 2 2.8 2H8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                <span>Copy</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="u298-st">
-          <button type="button" class="u298-gt" aria-label="Xé vé mở mã voucher" ${isRevealed ? 'tabindex="-1"' : ''}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 9l4.5 4.5L14.5 9M4 16.5h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Mở mã
-          </button>
-        </div>
-      </div>
-      <div class="u298-foot">
-        <span title="${esc(voucher.notes || '')}">${esc(statusBadge)} · ${new Date(voucher.redeemedAt).toLocaleDateString('vi-VN')}</span>
-        <div class="u298-actions">
-          <button type="button" class="btn btn-sm btn-ghost" data-toggle-status="${esc(voucher.id)}">
-            ${voucher.status === 'used' ? 'Đánh dấu chưa dùng' : 'Đánh dấu đã dùng'}
-          </button>
-          <button type="button" class="btn btn-sm btn-danger-soft" data-delete-voucher="${esc(voucher.id)}" aria-label="Xóa voucher">
-            Xóa
-          </button>
-        </div>
-      </div>
-    `
-
-    const gt = card.querySelector('.u298-gt')
-    const cd = card.querySelector('.u298-cd')
-    const cp = card.querySelector('.u298-cp')
-    const openLink = card.querySelector('.u298-open')
-    const cpLabel = cp.querySelector('span')
-    const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    gt.addEventListener('click', () => {
-        state.revealedVoucherIds.add(voucher.id)
-        card.classList.add('is-got')
-        cd.setAttribute('aria-hidden', 'false')
-        cp.tabIndex = 0
-        if (openLink) openLink.tabIndex = 0
-        gt.tabIndex = -1
-        setTimeout(() => cp.focus({ preventScroll: true }), rm ? 0 : 450)
-    })
-
-    cp.addEventListener('click', () => {
-        if (navigator.clipboard) {
-            navigator.clipboard.writeText(displayCode).catch(() => {
-                /* ignore clipboard permission block */
-            })
-        }
-        cpLabel.textContent = 'Đã chép'
-        cp.querySelector('svg').innerHTML =
-            '<path d="M2.5 6.5l2.3 2.3L9.5 3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
-        toastController.push('ok', `Đã sao chép ${credLabel}`, `${voucher.brand} · ${voucher.valueLabel}`)
-    })
-
-    return card
-}
-
-function getFilteredVouchers() {
-    const vouchers = state.dashboard?.vouchers ?? []
-    const q = state.searchQuery.trim().toLowerCase()
-    return vouchers.filter(v => {
-        if (state.selectedAccountFilter !== 'all' && v.accountEmail.toLowerCase() !== state.selectedAccountFilter) {
-            return false
-        }
-        if (state.statusFilter !== 'all' && v.status !== state.statusFilter) {
-            return false
-        }
-        if (q) {
-            const hay = `${v.brand} ${v.title} ${v.code} ${v.notes} ${v.accountEmail}`.toLowerCase()
-            if (!hay.includes(q)) return false
-        }
-        return true
-    })
-}
-
-function renderVoucherVault() {
-    const container = document.getElementById('vouchersVaultContainer')
-    const filtered = getFilteredVouchers()
-    container.innerHTML = ''
-
-    if (!filtered.length) {
-        const allEmpty = (state.dashboard?.vouchers?.length ?? 0) === 0
-        container.innerHTML = `
-          <div class="empty-box">
-            <h4>${allEmpty ? 'Chưa có voucher quy đổi nào được ghi nhận' : 'Không có voucher khớp bộ lọc'}</h4>
-            <p>${allEmpty ? 'Kho voucher của bạn chỉ hiển thị dữ liệu thật (không dùng dữ liệu mẫu). Bạn có thể thêm voucher thủ công hoặc chạy tiến trình thu thập tự động từ Microsoft Rewards.' : 'Hãy thử nới lỏng từ khóa tìm kiếm hoặc chọn Tất cả tài khoản.'}</p>
-            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
-              <button type="button" class="btn btn-primary" id="btnEmptyAdd">+ Ghi nhận Voucher thật</button>
-            </div>
-          </div>`
-        container.querySelector('#btnEmptyAdd')?.addEventListener('click', () => openVoucherModal())
-        return
-    }
-
-    if (state.voucherViewMode === 'table') {
-        const wrap = document.createElement('div')
-        wrap.className = 'table-wrap'
-        wrap.innerHTML = `
-          <table class="voucher-table">
-            <thead>
-              <tr>
-                <th>Thương hiệu &amp; Mệnh giá</th>
-                <th>Tài khoản đổi</th>
-                <th>Mã Code / PIN</th>
-                <th>Điểm đổi</th>
-                <th>Trạng thái</th>
-                <th>Ngày đổi</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${filtered
-                  .map(
-                      v => `
-                <tr>
-                  <td>
-                    <b style="display:block">${esc(v.brand)} · ${esc(v.valueLabel)}</b>
-                    <small style="color:var(--fg-muted)">${esc(v.title)}</small>
-                  </td>
-                  <td class="mono" style="font-size:12px">${esc(v.accountEmail)}</td>
-                  <td>
-                    <code class="mono" style="padding:3px 7px;border-radius:6px;background:var(--bg-subtle);display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle" title="${esc(v.code)}">${esc(v.code)}</code>
-                  </td>
-                  <td class="mono">${formatNumber(v.pointsSpent)} pts</td>
-                  <td>
-                    <span class="badge ${v.status === 'available' ? 'badge-ok' : v.status === 'pending' ? 'badge-warn' : ''}">
-                      ${v.status === 'available' ? 'Chưa dùng' : v.status === 'used' ? 'Đã dùng' : 'Đang chờ'}
-                    </span>
-                  </td>
-                  <td class="mono" style="font-size:12px">${new Date(v.redeemedAt).toLocaleDateString('vi-VN')}</td>
-                  <td>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap">
-                      ${v.redeemUrl ? `<a class="btn btn-sm btn-primary" href="${esc(v.redeemUrl)}" target="_blank" rel="noopener noreferrer">Mở quà &#8599;</a>` : ''}
-                      <button type="button" class="btn btn-sm" data-copy-code="${esc(v.code)}" data-copy-brand="${esc(v.brand)}">Copy</button>
-                      <button type="button" class="btn btn-sm btn-ghost" data-toggle-status="${esc(v.id)}">${v.status === 'used' ? 'Khôi phục' : 'Đã dùng'}</button>
-                      <button type="button" class="btn btn-sm btn-danger-soft" data-delete-voucher="${esc(v.id)}">Xóa</button>
-                    </div>
-                  </td>
-                </tr>`
-                  )
-                  .join('')}
-            </tbody>
-          </table>`
-        container.appendChild(wrap)
-        return
-    }
-
-    const grid = document.createElement('div')
-    grid.className = 'vouchers-grid'
-    filtered.forEach(v => grid.appendChild(createVoucherTicketElement(v)))
-    container.appendChild(grid)
-}
-
-/* ── 9. Render Analytics & Bot Config ── */
 function renderAnalyticsAndConfig(data) {
     const breakdownEl = document.getElementById('analyticsBreakdown')
     const totalVnd = Math.max(1, data.summary.totalValueVnd)
@@ -1328,7 +1016,8 @@ function renderAnalyticsAndConfig(data) {
         <div style="font-size:12px;font-weight:700;color:var(--fg-muted);text-transform:uppercase">Theo tài khoản (${data.accounts.length})</div>
         ${data.accounts
             .map((a, i) => {
-                const share = data.summary.totalValueVnd > 0 ? Math.round((a.vouchersSummary.valueVnd / totalVnd) * 100) : 0
+                const share =
+                    data.summary.totalValueVnd > 0 ? Math.round((a.vouchersSummary.valueVnd / totalVnd) * 100) : 0
                 return `
                 <div class="goal-box">
                   <div class="goal-row" style="font-size:13px">
@@ -1385,7 +1074,8 @@ function renderAnalyticsAndConfig(data) {
       <div class="workers-list">
         ${cfg.enabledWorkers
             .map(
-                w => `<span class="worker-pill"><span class="live-dot" aria-hidden="true"></span><span class="mono">${esc(w)}</span></span>`
+                w =>
+                    `<span class="worker-pill"><span class="live-dot" aria-hidden="true"></span><span class="mono">${esc(w)}</span></span>`
             )
             .join('')}
       </div>
@@ -1396,10 +1086,16 @@ function renderAnalyticsAndConfig(data) {
 let navApi = null
 
 function renderAll(data) {
+    if (typeof data.readOnly !== 'boolean') {
+        document.body.classList.add('read-only')
+        throw new Error('Máy chủ cũ đang chạy. Hãy khởi động lại Admin để dùng bản mới.')
+    }
+    if (state.dashboard && state.dashboard.serverTime > data.serverTime) return
     state.dashboard = data
+    document.body.classList.toggle('read-only', data.readOnly)
 
     document.getElementById('syncStatusText').textContent =
-        `${data.accounts.length} tài khoản (.env) · Phiên SQLite VN · Cập nhật lúc ${new Date(data.serverTime).toLocaleTimeString('vi-VN')}`
+        `${data.accounts.length} tài khoản (.env) · ${data.readOnly ? 'Chỉ đọc' : 'Admin'} · Cập nhật lúc ${new Date(data.serverTime).toLocaleTimeString('vi-VN')}`
     document.getElementById('navAccCount').textContent = String(data.accounts.length)
     document.getElementById('navVoucherCount').textContent = String(data.vouchers.length)
 
@@ -1421,9 +1117,7 @@ function renderAll(data) {
         const prevRunAcc = runAccSelect.value
         runAccSelect.innerHTML =
             '<option value="all">Tất cả tài khoản (Tuần tự)</option>' +
-            data.accounts
-                .map(a => `<option value="${a.index}">Slot #${a.index} — ${esc(a.email)}</option>`)
-                .join('')
+            data.accounts.map(a => `<option value="${a.index}">Slot #${a.index} — ${esc(a.email)}</option>`).join('')
         if (prevRunAcc) runAccSelect.value = prevRunAcc
     }
 
@@ -1444,23 +1138,13 @@ function renderAll(data) {
     }
 
     accountFilterPicker.setAccounts(data.accounts)
-    renderVoucherVault()
+    renderVoucherVault(openVoucherModal)
     chartController.updateFromVouchers(data.vouchers)
     renderAnalyticsAndConfig(data)
     navApi?.refreshThumb()
 }
 
 /* ── 11. API Actions & Modals ── */
-async function apiRequest(path, options = {}) {
-    const res = await fetch(path, {
-        headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
-        ...options
-    })
-    const json = await res.json()
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`)
-    return json
-}
-
 async function loadDashboard(showToast = false) {
     try {
         const data = await apiRequest('/api/dashboard')
@@ -1486,8 +1170,8 @@ async function syncFromMicrosoftRewards(targetEmail = null) {
         renderAll(res.dashboard)
         const s = res.dashboard.summary
         toastController.push(
-            'ok',
-            'Đã đồng bộ từ Microsoft Rewards',
+            res.failed ? 'info' : 'ok',
+            res.failed ? 'Đồng bộ chưa đầy đủ (' + res.failed + ' tài khoản)' : 'Đã đồng bộ từ Microsoft Rewards',
             `Số dư: ${formatNumber(s.totalPointsBalance)} pts · ${s.totalVouchers} voucher (${formatVnd(s.totalValueVnd)})`
         )
     } catch (err) {
@@ -1498,7 +1182,9 @@ async function syncFromMicrosoftRewards(targetEmail = null) {
     }
 }
 
+let focusBeforeModal
 function openVoucherModal(preselectedEmail = null) {
+    focusBeforeModal = document.activeElement
     const modal = document.getElementById('voucherModal')
     const select = document.getElementById('fAccountEmail')
     if (preselectedEmail && Array.from(select.options).some(o => o.value === preselectedEmail)) {
@@ -1510,17 +1196,20 @@ function openVoucherModal(preselectedEmail = null) {
 }
 
 function closeVoucherModal() {
+    if (document.getElementById('voucherModal').hidden) return
     document.getElementById('voucherModal').hidden = true
+    focusBeforeModal?.focus()
     lenisController.start()
 }
 
 function openAccountModal(email) {
+    focusBeforeModal = document.activeElement
     const acc = state.dashboard?.accounts?.find(a => a.email.toLowerCase() === email.toLowerCase())
     if (!acc) return
     document.getElementById('accFormEmail').value = acc.email
     document.getElementById('accFormEmailDisplay').value = acc.email
     document.getElementById('accFormAlias').value = acc.alias
-    document.getElementById('accFormBalance').value = acc.points.balance
+    document.getElementById('accFormBalance').value = acc.points.manualBalance ?? ''
     document.getElementById('accFormTarget').value = acc.targetPoints
     document.getElementById('accFormNotes').value = acc.notes
     document.getElementById('accountModal').hidden = false
@@ -1529,7 +1218,9 @@ function openAccountModal(email) {
 }
 
 function closeAccountModal() {
+    if (document.getElementById('accountModal').hidden) return
     document.getElementById('accountModal').hidden = true
+    focusBeforeModal?.focus()
     lenisController.start()
 }
 
@@ -1649,6 +1340,7 @@ function bindEvents() {
             try {
                 const res = await apiRequest(`/api/vouchers/${encodeURIComponent(id)}`, {
                     method: 'PATCH',
+                    headers: { 'If-Match': String(voucher.revision) },
                     body: JSON.stringify({ status: nextStatus })
                 })
                 renderAll(res.dashboard)
@@ -1666,8 +1358,13 @@ function bindEvents() {
         const delBtn = e.target.closest('[data-delete-voucher]')
         if (delBtn) {
             const id = delBtn.getAttribute('data-delete-voucher')
+            const item = state.dashboard.vouchers.find(v => v.id === id)
+            if (!item || !window.confirm('Xóa voucher ' + item.brand + ' ' + item.valueLabel + '?')) return
             try {
-                const res = await apiRequest(`/api/vouchers/${encodeURIComponent(id)}`, { method: 'DELETE' })
+                const res = await apiRequest(`/api/vouchers/${encodeURIComponent(id)}`, {
+                    method: 'DELETE',
+                    headers: { 'If-Match': String(item.revision) }
+                })
                 renderAll(res.dashboard)
                 toastController.push('ok', 'Đã xóa voucher', 'Đã cập nhật lại thống kê kho')
             } catch (err) {
@@ -1676,22 +1373,13 @@ function bindEvents() {
             return
         }
 
-        const copyBtn = e.target.closest('[data-copy-code]')
-        if (copyBtn) {
-            const code = copyBtn.getAttribute('data-copy-code')
-            const brand = copyBtn.getAttribute('data-copy-brand')
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(code).catch(() => {
-                    /* ignore */
-                })
-            }
-            toastController.push('ok', `Đã sao chép mã ${brand}`, code)
-        }
+        const reveal = e.target.closest('[data-reveal]')
+        if (reveal) await revealVoucher(reveal.dataset.reveal)
     })
 
     document.getElementById('voucherSearchInput').addEventListener('input', e => {
         state.searchQuery = e.target.value
-        renderVoucherVault()
+        renderVoucherVault(openVoucherModal)
     })
 
     document.querySelectorAll('[data-status-filter]').forEach(chip => {
@@ -1700,7 +1388,7 @@ function bindEvents() {
             document.querySelectorAll('[data-status-filter]').forEach(c => {
                 c.setAttribute('aria-pressed', String(c === chip))
             })
-            renderVoucherVault()
+            renderVoucherVault(openVoucherModal)
         })
     })
 
@@ -1708,7 +1396,7 @@ function bindEvents() {
         state.voucherViewMode = state.voucherViewMode === 'tickets' ? 'table' : 'tickets'
         e.currentTarget.textContent =
             state.voucherViewMode === 'tickets' ? 'Chế độ: Thẻ vé cào' : 'Chế độ: Bảng chi tiết'
-        renderVoucherVault()
+        renderVoucherVault(openVoucherModal)
     })
 
     document.getElementById('btnExportJson').addEventListener('click', () => {
@@ -1724,6 +1412,20 @@ function bindEvents() {
     })
 
     document.addEventListener('keydown', e => {
+        const modal = document.querySelector('.modal-backdrop:not([hidden])')
+        if (!modal || document.querySelector('dialog[open]')) return
+        if (e.key === 'Tab') {
+            const fields = Array.from(modal.querySelectorAll('button,input,select,textarea')).filter(
+                el => !el.disabled && el.getClientRects().length
+            )
+            if (e.shiftKey && document.activeElement === fields[0]) {
+                e.preventDefault()
+                fields.at(-1)?.focus()
+            } else if (!e.shiftKey && document.activeElement === fields.at(-1)) {
+                e.preventDefault()
+                fields[0]?.focus()
+            }
+        }
         if (e.key === 'Escape') {
             closeVoucherModal()
             closeAccountModal()
@@ -1735,514 +1437,7 @@ initThemeToggle()
 navApi = initNavigationTabs()
 
 /* ── 12. Live Bot Runner & SSE Telemetry Controller (#083, #098, #454, #438, #166) ── */
-const runnerController = (() => {
-    const logs = []
-    let warnErrorOnly = false
-    let autoScroll = true
-    let activeStage = 'idle'
-    let elapsedTimer = null
-    let startedAtMs = null
-
-    function formatElapsed(ms) {
-        const totalSec = Math.max(0, Math.floor(ms / 1000))
-        const m = String(Math.floor(totalSec / 60)).padStart(2, '0')
-        const s = String(totalSec % 60).padStart(2, '0')
-        return `${m}:${s}`
-    }
-
-    function updatePipelineSteps(stageMap, fillRatio) {
-        const list = document.getElementById('u454StepList')
-        const trackFill = document.getElementById('u454TrackFill')
-        if (!list || !trackFill) return
-
-        Array.from(list.querySelectorAll('.u454-s')).forEach(li => {
-            const stepKey = li.dataset.step
-            const info = stageMap[stepKey]
-            if (info) {
-                li.dataset.s = info.state
-                const metaEl = li.querySelector('.u454-m')
-                if (metaEl && info.meta) metaEl.textContent = info.meta
-            }
-        })
-        trackFill.style.setProperty('--u454-p', Math.max(0, Math.min(1, fillRatio)).toFixed(3))
-    }
-
-    function extractAccountLivePoints(acc) {
-        if (!acc) return { desktop: 0, mobile: 0, activities: 0, app: 0, nonSearch: 0 }
-        const src = acc.live?.bySource ?? {}
-        const sbp = acc.live?.searchByPlatform ?? null
-        const summary = acc.searchSummary ?? null
-
-        let desktop = Number(sbp?.desktop ?? src.desktopSearch ?? 0)
-        let mobile = Number(sbp?.mobile ?? src.mobileSearch ?? 0)
-
-        if (summary) {
-            if (typeof summary.desktop === 'number') desktop = Math.max(desktop, summary.desktop)
-            if (typeof summary.mobile === 'number') mobile = Math.max(mobile, summary.mobile)
-        }
-
-        if (desktop === 0 && mobile === 0) {
-            const list = acc.completion?.completed ?? acc.activities ?? []
-            for (const item of list) {
-                if (item.activity === 'search' && typeof item.pointsGained === 'number' && item.pointsGained > 0) {
-                    const plat = String(item.platform || '').toLowerCase()
-                    if (plat === 'mobile') mobile += item.pointsGained
-                    else desktop += item.pointsGained
-                }
-            }
-        }
-
-        const activities =
-            Number(src['daily-set'] || src.dailySet || 0) +
-            Number(src['more-promotions'] || src.morePromotions || 0) +
-            Number(src['punchcard-child'] || src.punchcard || src.punchCards || 0) +
-            Number(src.doClaimBonusPoints || src.claimBonus || src.claimBonusPoints || 0) +
-            Number(src['url-reward'] || src.urlReward || 0) +
-            Number(src['visual-search'] || src.visualSearch || 0) +
-            Number(src['search-on-bing'] || src.searchOnBing || 0)
-
-        const app =
-            Number(src['read-to-earn'] || src.read || src.readToEarn || 0) +
-            Number(src['daily-check-in'] || src.checkIn || src.dailyCheckIn || 0) +
-            Number(src['app-reward'] || src.appReward || src.appPromotions || 0)
-
-        let nonSearch = 0
-        for (const [k, v] of Object.entries(src)) {
-            if (
-                k !== 'search' &&
-                k !== 'desktopSearch' &&
-                k !== 'mobileSearch' &&
-                k !== 'bonus-search' &&
-                k !== 'bonus'
-            ) {
-                nonSearch += Number(v || 0)
-            }
-        }
-        nonSearch = Math.max(nonSearch, activities + app)
-
-        return { desktop, mobile, activities, app, nonSearch }
-    }
-
-    function derivePipelineFromStatusAndLogs(statusObj) {
-        const procState = statusObj?.state ?? 'idle'
-        const run = statusObj?.run
-        const curEmail = run?.live?.currentAccount ?? run?.accounts?.at(-1)?.email ?? null
-        const curAcc = run?.accounts?.find(a => a.email === curEmail) ?? run?.accounts?.at(-1) ?? null
-
-        if (procState === 'idle' && !run?.runId) {
-            return {
-                fill: 0,
-                pct: 0,
-                steps: {
-                    init: { state: 'wait', meta: 'Chờ' },
-                    activities: { state: 'wait', meta: 'Chờ' },
-                    app: { state: 'wait', meta: 'Chờ' },
-                    search: { state: 'wait', meta: 'Chờ' },
-                    finish: { state: 'wait', meta: 'Chờ' }
-                }
-            }
-        }
-
-        const pts = extractAccountLivePoints(curAcc)
-        const deskPts = pts.desktop
-        const mobPts = pts.mobile
-        const actPts = pts.activities
-        const appPts = pts.app
-
-        if (procState === 'idle' && run?.finished) {
-            return {
-                fill: 1,
-                pct: 100,
-                steps: {
-                    init: { state: 'done', meta: 'Hoàn tất' },
-                    activities: { state: 'done', meta: actPts > 0 ? `+${actPts} pts` : 'Hoàn tất' },
-                    app: { state: 'done', meta: appPts > 0 ? `+${appPts} pts` : 'Hoàn tất' },
-                    search: { state: 'done', meta: `PC +${deskPts} · Mob +${mobPts}` },
-                    finish: { state: 'done', meta: `Kết thúc (${run.status || 'done'})` }
-                }
-            }
-        }
-
-        const steps = {
-            init: { state: 'run', meta: 'Đang mở phiên...' },
-            activities: { state: 'wait', meta: 'Chờ' },
-            app: { state: 'wait', meta: 'Chờ' },
-            search: { state: 'wait', meta: 'Chờ' },
-            finish: { state: 'wait', meta: 'Chờ' }
-        }
-        let fill = 0.1
-        let pct = 15
-
-        if (activeStage === 'activities' || actPts > 0) {
-            steps.init = { state: 'done', meta: 'Đã xác thực' }
-            steps.activities = { state: 'run', meta: actPts > 0 ? `+${actPts} pts` : 'Đang xử lý...' }
-            fill = 0.3
-            pct = 35
-        }
-        if (activeStage === 'app' || appPts > 0) {
-            steps.init = { state: 'done', meta: 'Đã xác thực' }
-            steps.activities = { state: 'done', meta: actPts > 0 ? `+${actPts} pts` : 'Đã quét' }
-            steps.app = { state: 'run', meta: appPts > 0 ? `+${appPts} pts` : 'Đang gọi API...' }
-            fill = 0.55
-            pct = 55
-        }
-        if (activeStage === 'search' || deskPts > 0 || mobPts > 0) {
-            steps.init = { state: 'done', meta: 'Đã xác thực' }
-            steps.activities = { state: 'done', meta: actPts > 0 ? `+${actPts} pts` : 'Đã xong' }
-            steps.app = { state: 'done', meta: appPts > 0 ? `+${appPts} pts` : 'Đã xong' }
-            steps.search = {
-                state: 'run',
-                meta: `PC +${deskPts} · Mob +${mobPts}`
-            }
-            fill = 0.8
-            pct = 78
-        }
-        if (activeStage === 'finish') {
-            steps.init = { state: 'done', meta: 'Đã xác thực' }
-            steps.activities = { state: 'done', meta: `+${actPts} pts` }
-            steps.app = { state: 'done', meta: `+${appPts} pts` }
-            steps.search = { state: 'done', meta: `PC +${deskPts} · Mob +${mobPts}` }
-            steps.finish = { state: 'run', meta: 'Đang đối soát...' }
-            fill = 0.95
-            pct = 92
-        }
-
-        return { fill, pct, steps }
-    }
-
-    function applyStatus(statusObj) {
-        if (!statusObj) return
-        const procState = statusObj.state ?? 'idle'
-        const isActive = procState === 'starting' || procState === 'running' || procState === 'stopping'
-        const run = statusObj.run
-
-        // Update nav badge & floating banner
-        const navBadge = document.getElementById('navRunnerBadge')
-        if (navBadge) {
-            navBadge.textContent = procState.toUpperCase()
-            navBadge.style.background = isActive ? 'color-mix(in srgb, var(--status-ok) 22%, transparent)' : ''
-            navBadge.style.color = isActive ? 'var(--status-ok)' : ''
-        }
-
-        const banner = document.getElementById('globalRunnerBanner')
-        if (banner) {
-            banner.hidden = !isActive
-            if (isActive) {
-                const curAcc = run?.live?.currentAccount ?? 'Đang chuẩn bị tài khoản...'
-                const gained = run?.live?.gained ?? run?.collected ?? 0
-                document.getElementById('bannerRunTitle').textContent =
-                    statusObj.operation === 'session-regeneration'
-                        ? 'Đang chạy làm mới phiên đăng nhập (Regenerate Sessions)...'
-                        : `Bot đang chạy (${procState.toUpperCase()}) · Tài khoản: ${curAcc}`
-                document.getElementById('bannerRunSub').textContent =
-                    `PID: ${statusObj.pid ?? '—'} · Điểm thu thập phiên này: +${formatNumber(gained)} pts`
-            }
-        }
-
-        // Start/Stop button visibility
-        const btnStart = document.getElementById('btnStartBot')
-        const btnStartLbl = document.getElementById('btnStartBotLabel')
-        const btnRegen = document.getElementById('btnRegenSessions')
-        const btnStop = document.getElementById('btnStopBot')
-        const btnForce = document.getElementById('btnForceStopBot')
-
-        if (btnStart) {
-            btnStart.dataset.s = isActive ? 'busy' : 'idle'
-            btnStart.disabled = isActive
-            btnStartLbl.textContent = isActive ? `Đang chạy (${procState})...` : 'Bắt đầu chạy Script'
-        }
-        if (btnRegen) btnRegen.disabled = isActive
-        if (btnStop) btnStop.hidden = !isActive
-        if (btnForce) btnForce.hidden = !isActive
-
-        // Elapsed timer
-        if (isActive && statusObj.startedAt) {
-            startedAtMs = new Date(statusObj.startedAt).getTime()
-            if (!elapsedTimer) {
-                elapsedTimer = setInterval(() => {
-                    const badge = document.getElementById('u454TimerBadge')
-                    if (badge && startedAtMs) badge.textContent = formatElapsed(Date.now() - startedAtMs)
-                }, 1000)
-            }
-        } else if (!isActive && elapsedTimer) {
-            clearInterval(elapsedTimer)
-            elapsedTimer = null
-        }
-
-        // #083 Progress card
-        const card083 = document.getElementById('runnerProgressCard')
-        const pill083 = document.getElementById('u083StatePill')
-        const fill083 = document.getElementById('u083FillBar')
-        const pipeline = derivePipelineFromStatusAndLogs(statusObj)
-
-        if (card083 && pill083 && fill083) {
-            const isQueued = procState === 'starting' || Boolean(run?.pendingDelay)
-            card083.classList.toggle('is-idle', procState === 'idle' && !run?.finished)
-            card083.classList.toggle('is-queued', isQueued)
-            card083.classList.toggle('is-done', procState === 'idle' && Boolean(run?.finished))
-
-            pill083.textContent = procState.toUpperCase()
-            pill083.style.setProperty(
-                '--c',
-                isActive ? 'var(--ux-mint)' : run?.finished ? 'var(--ux-accent)' : 'var(--ux-ink-3)'
-            )
-            fill083.style.setProperty('--p', (pipeline.pct / 100).toFixed(2))
-
-            if (run?.pendingDelay) {
-                document.getElementById('u083Title').textContent =
-                    `Đang tạm nghỉ ${run.pendingDelay.seconds}s trước khi chuyển sang ${run.pendingDelay.nextEmail || 'tác vụ tiếp theo'}`
-            } else if (isActive) {
-                document.getElementById('u083Title').textContent =
-                    `Đang thực thi: ${run?.live?.currentAccount || 'Khởi tạo trình duyệt & ngữ cảnh...'}`
-            } else if (run?.finished) {
-                document.getElementById('u083Title').textContent =
-                    `Phiên chạy đã kết thúc (${(run.status || 'completed').toUpperCase()})`
-            } else {
-                document.getElementById('u083Title').textContent = 'Hệ thống đang ở trạng thái chờ (Idle)'
-            }
-
-            document.getElementById('u083Subtitle').textContent =
-                `Tài khoản đã quét: ${run?.accountsSeen ?? 0}/${run?.accountsTotal ?? state.dashboard?.accounts?.length ?? 2} · Run ID: ${run?.runId ?? '—'}`
-            document.getElementById('u083MetaLeft').textContent = isActive
-                ? 'Đang truyền phát sự kiện trực tiếp từ tiến trình con'
-                : 'Sẵn sàng khởi chạy'
-            document.getElementById('u083MetaRight').textContent = `${pipeline.pct}%`
-        }
-
-        // #454 Steps
-        document.getElementById('u454ActiveAccount').textContent =
-            run?.live?.currentAccount || (run?.finished ? 'Đã hoàn thành phiên chạy' : 'Chờ khởi chạy tài khoản...')
-        updatePipelineSteps(pipeline.steps, pipeline.fill)
-
-        // #098 Live Points
-        const liveBal = run?.live?.currentBalance ?? state.dashboard?.summary?.totalPointsBalance ?? 0
-        const liveGain = run?.live?.gained ?? run?.collected ?? 0
-        document.getElementById('liveCurrentBalance').textContent = formatNumber(liveBal)
-        document.getElementById('livePointsGained').textContent = `+${formatNumber(liveGain)} pts phiên này`
-        document.getElementById('livePidText').textContent = `PID: ${statusObj.pid ?? '—'}`
-
-        let totalDesk = 0
-        let totalMob = 0
-        let totalAct = 0
-        for (const acc of run?.accounts ?? []) {
-            const pts = extractAccountLivePoints(acc)
-            totalDesk += pts.desktop
-            totalMob += pts.mobile
-            totalAct += pts.nonSearch
-        }
-        document.getElementById('liveSrcDesktop').textContent = `+${formatNumber(totalDesk)} pts`
-        document.getElementById('liveSrcMobile').textContent = `+${formatNumber(totalMob)} pts`
-        document.getElementById('liveSrcActivities').textContent = `+${formatNumber(totalAct)} pts`
-
-        if (statusObj.lastExit) {
-            document.getElementById('liveLastExitText').textContent =
-                `Kết quả gần nhất: ${(statusObj.lastExit.status || 'exit').toUpperCase()} (Code ${statusObj.lastExit.code ?? 0})`
-        }
-    }
-
-    function detectStageFromLog(entry) {
-        const title = String(entry.title || '').toUpperCase()
-        if (title.includes('LOGIN') || title.includes('SESSION') || title.includes('ACCOUNT-START')) {
-            activeStage = 'init'
-        } else if (
-            title.includes('DAILY-SET') ||
-            title.includes('PROMOTION') ||
-            title.includes('PUNCHCARD') ||
-            title.includes('URL-REWARD') ||
-            title.includes('CLAIM')
-        ) {
-            activeStage = 'activities'
-        } else if (title.includes('READ-TO-EARN') || title.includes('CHECK-IN') || title.includes('APP')) {
-            activeStage = 'app'
-        } else if (title.includes('SEARCH') || title.includes('VISUAL-SEARCH')) {
-            activeStage = 'search'
-        } else if (title.includes('STREAK') || title.includes('ACCOUNT-END') || title.includes('RUN-END')) {
-            activeStage = 'finish'
-        }
-    }
-
-    function renderTerminalLogs() {
-        const box = document.getElementById('liveTerminalBox')
-        const countEl = document.getElementById('u166LogCount')
-        if (!box) return
-
-        const filtered = warnErrorOnly
-            ? logs.filter(l => l.level === 'warn' || l.level === 'error')
-            : logs
-
-        if (countEl) countEl.textContent = `${filtered.length} / ${logs.length} dòng log`
-
-        if (!filtered.length) {
-            box.innerHTML =
-                '<div style="color:#64748B;padding:12px 0">Chưa có dòng log nào. Nhấn "Bắt đầu chạy Script" để xem luồng log thời gian thực...</div>'
-            return
-        }
-
-        box.innerHTML = filtered
-            .slice(-300)
-            .map(l => {
-                const time = l.ts ? l.ts.slice(11, 19) : new Date(l.receivedAt || Date.now()).toLocaleTimeString('vi-VN')
-                const lvl = (l.level || 'info').toLowerCase()
-                const plat = l.platform || 'MAIN'
-                const msg = l.title ? `[${l.title}] ${l.message || ''}` : l.message || l.raw || ''
-                return `<div class="u166-row"><time>${esc(time)}</time><span class="u166-lvl ${esc(lvl)}">${esc(lvl.toUpperCase())}</span><span class="u166-plat">[${esc(plat)}]</span><span class="u166-msg">${esc(msg)}</span></div>`
-            })
-            .join('')
-
-        if (autoScroll) {
-            box.scrollTop = box.scrollHeight
-        }
-    }
-
-    function connectEventStream() {
-        const es = new EventSource('/api/run/events?replay=150')
-
-        es.addEventListener('hello', e => {
-            try {
-                const status = JSON.parse(e.data)
-                applyStatus(status)
-            } catch {
-                /* ignore */
-            }
-        })
-
-        es.addEventListener('status', e => {
-            try {
-                const status = JSON.parse(e.data)
-                applyStatus(status)
-            } catch {
-                /* ignore */
-            }
-        })
-
-        es.addEventListener('log', e => {
-            try {
-                const entry = JSON.parse(e.data)
-                if (!logs.some(x => x.id === entry.id)) {
-                    logs.push(entry)
-                    if (logs.length > 600) logs.shift()
-                }
-                detectStageFromLog(entry)
-                renderTerminalLogs()
-            } catch {
-                /* ignore */
-            }
-        })
-
-        es.addEventListener('exit', e => {
-            try {
-                const exitInfo = JSON.parse(e.data)
-                activeStage = 'finish'
-                toastController.push(
-                    exitInfo.code === 0 ? 'ok' : 'info',
-                    `Phiên chạy kết thúc (${(exitInfo.status || 'done').toUpperCase()})`,
-                    'Đang tự động đồng bộ lại số dư điểm & voucher từ Microsoft Rewards...'
-                )
-                setTimeout(() => void loadDashboard(false), 1800)
-            } catch {
-                /* ignore */
-            }
-        })
-    }
-
-    async function startRun(explicitAccountIndex = null) {
-        const accSelect = document.getElementById('runAccountSelect')
-        const modeSelect = document.getElementById('runModeSelect')
-        const headlessSelect = document.getElementById('runHeadlessSelect')
-
-        const accountIndex =
-            explicitAccountIndex !== null
-                ? explicitAccountIndex
-                : accSelect.value === 'all'
-                  ? null
-                  : Number(accSelect.value)
-        const rewardsMode = modeSelect.value
-        const headless = headlessSelect.value === 'true'
-
-        activeStage = 'init'
-        try {
-            const res = await apiRequest('/api/run/start', {
-                method: 'POST',
-                body: JSON.stringify({ accountIndex, rewardsMode, headless })
-            })
-            applyStatus(res.status)
-            toastController.push(
-                'ok',
-                'Đã khởi chạy Microsoft Rewards Script',
-                accountIndex ? `Đang chạy Slot #${accountIndex} (${rewardsMode})` : `Đang chạy tất cả tài khoản (${rewardsMode})`
-            )
-        } catch (err) {
-            toastController.push('err', 'Không thể khởi chạy bot', err instanceof Error ? err.message : 'Lỗi')
-        }
-    }
-
-    async function stopRun(force = false) {
-        try {
-            const res = await apiRequest('/api/run/stop', {
-                method: 'POST',
-                body: JSON.stringify({ force })
-            })
-            applyStatus(res.status)
-            toastController.push('info', force ? 'Đã buộc dừng tiến trình' : 'Đang dừng bot an toàn...', 'Vui lòng chờ tiến trình đóng')
-        } catch (err) {
-            toastController.push('err', 'Không thể dừng bot', err instanceof Error ? err.message : 'Lỗi')
-        }
-    }
-
-    async function regenerateSessions(explicitAccountIndex = null) {
-        const accSelect = document.getElementById('runAccountSelect')
-        const accountIndex =
-            explicitAccountIndex !== null
-                ? explicitAccountIndex
-                : accSelect.value === 'all'
-                  ? null
-                  : Number(accSelect.value)
-        activeStage = 'init'
-        try {
-            const res = await apiRequest('/api/run/regenerate-sessions', {
-                method: 'POST',
-                body: JSON.stringify({ accountIndex, platform: 'both', fresh: true })
-            })
-            applyStatus(res.status)
-            toastController.push('info', 'Đang chạy Làm mới Phiên đăng nhập', 'Theo dõi log bên dưới để xem trạng thái đăng nhập')
-        } catch (err) {
-            toastController.push('err', 'Lỗi làm mới phiên', err instanceof Error ? err.message : 'Lỗi')
-        }
-    }
-
-    function bindRunnerControls() {
-        document.getElementById('btnStartBot')?.addEventListener('click', () => void startRun(null))
-        document.getElementById('btnRegenSessions')?.addEventListener('click', () => void regenerateSessions(null))
-        document.getElementById('btnStopBot')?.addEventListener('click', () => void stopRun(false))
-        document.getElementById('btnForceStopBot')?.addEventListener('click', () => void stopRun(true))
-        document.getElementById('btnBannerStop')?.addEventListener('click', () => void stopRun(false))
-
-        const filterBtn = document.getElementById('btnFilterWarnError')
-        filterBtn?.addEventListener('click', () => {
-            warnErrorOnly = !warnErrorOnly
-            filterBtn.setAttribute('aria-pressed', String(warnErrorOnly))
-            renderTerminalLogs()
-        })
-
-        const scrollBtn = document.getElementById('btnToggleAutoScroll')
-        scrollBtn?.addEventListener('click', () => {
-            autoScroll = !autoScroll
-            scrollBtn.setAttribute('aria-pressed', String(autoScroll))
-            scrollBtn.textContent = `Tự động cuộn: ${autoScroll ? 'BẬT' : 'TẮT'}`
-        })
-
-        document.getElementById('btnClearTerminal')?.addEventListener('click', () => {
-            logs.length = 0
-            renderTerminalLogs()
-        })
-    }
-
-    bindRunnerControls()
-    renderTerminalLogs()
-    connectEventStream()
-
-    return { applyStatus, startRun, stopRun, regenerateSessions }
-})()
+const runnerController = createRunner({ toastController, loadDashboard })
 
 bindEvents()
 void loadDashboard(false)

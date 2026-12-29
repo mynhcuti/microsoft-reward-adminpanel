@@ -91,15 +91,18 @@ const AccountCountrySchema = z
         'Expected "auto" or a two-letter country code'
     )
 
+const notificationEvents = z.array(z.enum(['summary', 'session', 'voucher', 'logs'])).optional()
 const WebhookSchema = z.strictObject({
     discord: z
         .strictObject({
+            events: notificationEvents,
             enabled: z.boolean(),
             url: z.string()
         })
         .optional(),
     ntfy: z
         .strictObject({
+            events: notificationEvents,
             enabled: z.boolean().optional(),
             url: z.string(),
             topic: z.string().optional(),
@@ -111,6 +114,7 @@ const WebhookSchema = z.strictObject({
         .optional(),
     telegram: z
         .strictObject({
+            events: notificationEvents,
             enabled: z.boolean().optional(),
             botToken: z.string(),
             chatId: z.union([z.string(), z.number()])
@@ -224,7 +228,7 @@ export interface ConfigValidationOptions {
 }
 
 function formatConfigValue(path: string, value: unknown): string {
-    if (/(?:password|token|secret|url|chatid)/i.test(path)) return '"[redacted]"'
+    if (/(?:password|token|secret|url|chatid|topic)/i.test(path)) return '"[redacted]"'
     if (Array.isArray(value))
         return `[${value.map((item, index) => formatConfigValue(`${path}.${index}`, item)).join(',')}]`.slice(0, 500)
     if (isPlainObject(value)) {

@@ -32,6 +32,7 @@ export function createEventStream(source, logBufferSize) {
             source.off('log', onLog)
             source.off('status', onStatus)
             source.off('exit', onExit)
+            source.off('sync', onSync)
             res.off('drain', flush)
             req.off('aborted', disconnect)
             queue.length = 0
@@ -78,6 +79,7 @@ export function createEventStream(source, logBufferSize) {
         const onStatus = status => send('status', status)
         /** @param {unknown} exit */
         const onExit = exit => send('exit', exit)
+        const onSync = info => send('sync', info)
 
         res.once('close', cleanup)
         res.once('error', disconnect)
@@ -105,10 +107,6 @@ export function createEventStream(source, logBufferSize) {
                 : replay
                   ? retained.logs.slice(-replay)
                   : []
-        for (const entry of logs) {
-            if (closed) break
-            onLog(entry)
-        }
         if (gap)
             send(
                 'reset',
@@ -117,12 +115,17 @@ export function createEventStream(source, logBufferSize) {
                     latestLogId: retained.latestLogId,
                     message: 'Reload /status and /points; some earlier logs are no longer retained.'
                 },
-                retained.latestLogId
+                logs[0]?.id ? logs[0].id - 1 : retained.latestLogId
             )
+        for (const entry of logs) {
+            if (closed) break
+            onLog(entry)
+        }
         if (closed) return
         source.on('log', onLog)
         source.on('status', onStatus)
         source.on('exit', onExit)
+        source.on('sync', onSync)
         heartbeat = setInterval(() => {
             if (!blocked) write(': ping\n\n')
         }, 15000)

@@ -1,0 +1,121 @@
+.admin-dialog {
+    width: min(440px, 92vw);
+    padding: 26px;
+    margin: auto;
+    background: var(--bg-card, #161e31);
+    border: 1px solid var(--border, #52617b);
+    color: var(--fg-primary, #eef2ff);
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+    box-shadow: 0 12px 64px #0004;
+    line-height: 1.6;
+}
+.admin-dialog::backdrop {
+    background: #050b19d9;
+    backdrop-filter: blur(8px);
+}
+.admin-dialog p,
+.admin-dialog input {
+    margin: 14px 0;
+}
+.admin-dialog input {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    color: inherit;
+    border-radius: 8px;
+    border: 1px solid #8491af;
+}
+.admin-dialog code {
+    user-select: all;
+}
+.admin-dialog a {
+    color: var(--ux-accent, #89adff);
+}
+#loginError {
+    color: var(--status-warn, #fa7);
+}
+:focus-visible {
+    outline: 2px solid var(--ux-accent, #788aff);
+    outline-offset: 3px;
+}
+body.read-only
+    :is(
+        [data-toggle-status],
+        [data-delete-voucher],
+        [data-redeem-for],
+        [data-edit-account],
+        [data-sync-account],
+        [data-run-account],
+        [data-regen-account],
+        [data-reveal],
+        .u298-gt,
+        #btnRefresh,
+        #btnOpenAddVoucher,
+        #btnAddVoucherVault,
+        #btnEmptyAdd,
+        #btnStartBot,
+        #btnRegenSessions,
+        #btnStopBot,
+        #btnForceStopBot,
+        #btnBannerStop
+    ) {
+    display: none !important;
+}
+@media (max-width: 768px) {
+    .account-card,
+    .acc-meta,
+    .acc-identity,
+    .session-box,
+    .goal-box,
+    .u298,
+    .u298-mn,
+    .u166,
+    .u083 {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .acc-top,
+    .session-box-head,
+    .acc-alias-row,
+    .u298-foot,
+    .u298-actions,
+    .goal-row,
+    .u166-head {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .session-grid,
+    .vouchers-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .acc-email,
+    .u083,
+    .u454,
+    .brand-sub,
+    .u298-head {
+        overflow-wrap: anywhere;
+    }
+    .table-wrap {
+        overflow: auto;
+        max-width: 100%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+.voucher-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 10px 0 20px;
+}

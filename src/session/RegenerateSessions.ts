@@ -1,3 +1,6 @@
+import { acquireRun } from '../../scripts/lib/exclusive.cjs'
+import { getProjectRoot } from '../../scripts/lib/projectFiles.cjs'
+import { randomUUID } from 'node:crypto'
 import { createBot } from '../core/createBot'
 import { loadAccounts, loadConfig } from '../config/Load'
 import { checkNodeVersion } from '../config/Validator'
@@ -25,6 +28,11 @@ function parseSessionGenerationArgs(args: string[]) {
 
 async function main(): Promise<void> {
     checkNodeVersion()
+    const managed = process.connected && process.env.REWARDS_CONTROL_EVENTS === '1' && process.env.REWARDS_RUN_ID
+    if (!managed) {
+        const release = acquireRun(getProjectRoot(__dirname), randomUUID())
+        process.once('exit', release)
+    }
     const options = parseSessionGenerationArgs(process.argv.slice(2))
     const bot = createBot(loadConfig())
     installProcessLifecycle(bot.context)

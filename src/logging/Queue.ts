@@ -1,3 +1,4 @@
+import { recordDelivery } from '../../scripts/lib/delivery.cjs'
 import PQueue from 'p-queue'
 import { httpRequest, type HttpRequestConfig } from '../network/HttpClient'
 import type { LogLevel } from './Logger'
@@ -23,8 +24,10 @@ export async function enqueueNotification(
     level: LogLevel,
     request: HttpRequestConfig
 ): Promise<void> {
+    const record = (ok: boolean, code: number) => recordDelivery(channel.toLowerCase(), 'logs', ok, code)
     const summary = /\[(RUN-END|ACCOUNT-END)\]/.test(content)
     if (queue.size >= (summary ? 120 : 100)) {
+        record(false, 0)
         logSystemMessage('warn', 'NOTIFICATIONS', `${channel} queue full; message dropped.`)
         return
     }
@@ -32,7 +35,8 @@ export async function enqueueNotification(
         async () => {
             for (let attempt = 0; attempt < 2; attempt++) {
                 try {
-                    await httpRequest(request)
+                    const response = await httpRequest(request)
+                    record(true, response.status)
                     return
                 } catch (err) {
                     const response = (err as { response?: { status?: number; headers?: Record<string, unknown> } })
@@ -42,6 +46,7 @@ export async function enqueueNotification(
                         await new Promise(resolve => setTimeout(resolve, seconds * 1000))
                         continue
                     }
+                    record(false, response?.status ?? 0)
                     logSystemMessage(
                         'warn',
                         'NOTIFICATIONS',

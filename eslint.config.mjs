@@ -6,11 +6,11 @@ import tseslint from 'typescript-eslint'
 
 export default defineConfig(
     {
-        ignores: ['dist/**', 'node_modules/**', 'diagnostics/**', 'sessions/**']
+        ignores: ['dist/**', 'node_modules/**', 'diagnostics/**', 'sessions/**', '.dev/**', 'config/**']
     },
 
     {
-        files: ['**/*.{js,cjs,mjs,ts,cts,mts}'],
+        files: ['**/*.{js,cjs,mjs,ts,tsx,cts,mts}'],
         extends: [js.configs.recommended, tseslint.configs.recommended],
 
         languageOptions: {
@@ -43,7 +43,7 @@ export default defineConfig(
     },
 
     {
-        files: ['admin/**/*.js'],
+        files: ['admin/**/*.js', 'dashboard/**/*.{ts,tsx,js}'],
         languageOptions: {
             globals: {
                 ...globals.browser

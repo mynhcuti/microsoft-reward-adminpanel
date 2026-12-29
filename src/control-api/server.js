@@ -131,6 +131,8 @@ const pm = new ProcessManager({
     version: pkgVersion
 })
 
+const adminModule = '../../scripts/main/adminServer.js'
+const admin = envBool('ADMIN_ENABLED', false) ? (await import(adminModule)).startAdmin(pm) : null
 const startedAt = Date.now()
 
 if (containsControlCharacters(HOST) || containsControlCharacters(CORS_ORIGIN)) {
@@ -244,6 +246,8 @@ async function shutdown(signal, { force = false } = {}) {
     shuttingDown = true
     pm.beginShutdown()
     log('INFO', `${signal} received - shutting down.`)
+    admin?.close()
+    admin?.closeAllConnections()
     server.close()
     try {
         if (pm.getStatus().state !== 'idle') {
